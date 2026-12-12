@@ -231,6 +231,17 @@ function showVerification(sheet) {
   const asOf = document.createElement('span');
   asOf.textContent = `stan na ${st.as_of || ''}`;
   bar.append(asOf);
+  if (st.unsure || st.fixed) {
+    const toggle = document.createElement('button');
+    const sync = () => {
+      const on = localStorage.getItem('showMarks') === '1';
+      $('sheet').classList.toggle('show-marks', on);
+      toggle.textContent = on ? 'ukryj zaznaczenia' : 'pokaż w tekście';
+    };
+    toggle.onclick = () => { localStorage.setItem('showMarks', localStorage.getItem('showMarks') === '1' ? '0' : '1'); sync(); };
+    sync();
+    bar.append(toggle);
+  }
   const more = document.createElement('button');
   more.textContent = 'szczegóły';
   more.onclick = () => { $('claims').hidden = false; $('claims').scrollIntoView({ behavior: 'smooth' }); };
@@ -279,7 +290,7 @@ function sourceById(n) {
 
 document.addEventListener('mouseover', e => {
   const tip = $('tip');
-  const mark = e.target.closest('mark[data-note]');
+  const mark = e.target.closest('.show-marks mark[data-note]');
   const cite = e.target.closest('sup.cite a');
   let html = null;
   if (cite) {

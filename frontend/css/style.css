@@ -118,9 +118,13 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 sup.cite { font-size: .68em; line-height: 0; margin: 0 1px; }
 sup.cite a { display: inline-block; min-width: 1.45em; padding: 1px 4px; border-radius: 6px; background: var(--card); color: var(--muted); text-decoration: none; text-align: center; cursor: pointer; font-weight: 600; }
 sup.cite a:hover { background: #3a3a3a; color: var(--text); }
-mark { background: none; color: inherit; cursor: help; }
-mark.unsure { text-decoration: underline wavy var(--unsure); text-decoration-thickness: 1px; text-underline-offset: 4px; }
-mark.fixed { text-decoration: underline dotted var(--fixed); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+/* verification marks: invisible by default; "Pokaż niepewne" in the bar turns on a soft tint */
+mark { background: none; color: inherit; cursor: auto; }
+.show-marks mark.unsure { background: rgba(226, 179, 86, .10); border-radius: 4px; box-shadow: 0 0 0 2px rgba(226, 179, 86, .10); }
+.show-marks mark.unsure.badge-only { background: none; box-shadow: none; }
+.show-marks mark.fixed { background: rgba(127, 191, 154, .10); border-radius: 4px; box-shadow: 0 0 0 2px rgba(127, 191, 154, .10); }
+mark.badge-only { display: none; } .show-marks mark.badge-only { display: inline; color: var(--unsure); font-size: .8em; }
+::selection { background: rgba(140, 170, 255, .28); color: inherit; }
 .katex { font-size: 1.05em; }
 .katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
 

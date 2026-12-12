@@ -69,6 +69,8 @@ def main() -> None:
     except RuntimeError as exc:
         sys.exit(str(exc))
     upgrade_schema(init_engine(settings.database_url))
+    from backend.services import sheet_service
+    sheet_service.mark_interrupted()
 
     from backend import api
     from backend.providers import ollama

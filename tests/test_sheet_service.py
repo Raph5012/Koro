@@ -49,8 +49,8 @@ def test_apply_verification_marks_and_fixes():
     row.update(verdict="unsupported", note="Brak w źródle.")
     out = ss.apply_verification(MD, claims)
     assert '<mark class="fixed"' in out and "odbyła się w 1410 roku [2].</mark>" in out
-    assert '<mark class="unsure" data-note="Brak w źródle.">**Zakon** przegrał bitwę [2].</mark>' in out
-    assert "| Zakon | Ulrich von Jungingen" in out and '?</mark> |' in out
+    assert "<mark" not in out.split("**Zakon**")[0][-30:]      # short bold phrase: listed, not highlighted
+    assert "| Zakon | Ulrich von Jungingen" in out and 'badge-only' in out
     assert year["status"] == "fixed" and zakon["status"] == "unsure"
 
 

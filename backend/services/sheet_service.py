@@ -72,6 +72,13 @@ def _sheet_dict(sh: Sheet) -> dict:
             "stats": sh.stats or {}, "error": sh.error, "model": sh.model, "created": sh.created_at.isoformat()}
 
 
+def mark_interrupted() -> None:
+    """At start-up: sheets still "working" belong to a run that ended with the app; say so instead of spinning."""
+    with session_scope() as s:
+        for sh in s.query(Sheet).filter(Sheet.status == "working").all():
+            sh.status, sh.error = "error", "Przerwane, bo aplikacja została zamknięta. Kliknij Odśwież, żeby zrobić arkusz od nowa."
+
+
 def save_markdown(sheet_id: int, markdown: str) -> None:
     """The page repaired a diagram: keep the repaired text."""
     with session_scope() as s:
@@ -280,7 +287,7 @@ def apply_verification(markdown: str, claims: list[dict]) -> str:
         if c["table"]:
             if verdict in ("unsupported", "contradicted", "partial"):
                 c["status"] = "unsure"
-                mark = f'<mark class="unsure" data-note="{_attr(c["note"] or "Niepewne")}">?</mark>'
+                mark = f'<mark class="unsure badge-only" data-note="{_attr(c["note"] or "Niepewne")}">?</mark>'
                 lines[c["line"]] = re.sub(r"\|\s*$", f" {mark} |", line, count=1) if line.rstrip().endswith("|") \
                     else line + " " + mark
             else:
@@ -291,6 +298,8 @@ def apply_verification(markdown: str, claims: list[dict]) -> str:
             new = f'<mark class="fixed" data-note="{_attr("Poprawione po sprawdzeniu. Było: " + CITE.sub("", c["text"]))}">{fix}</mark>'
         elif verdict in ("unsupported", "partial", "contradicted"):
             c["status"] = "unsure"
+            if len(CITE.sub("", c["text"]).strip()) < 40 or "**" in c["text"][:3]:
+                continue        # a short phrase or a bold term: listed under the sheet, not highlighted in the text
             new = f'<mark class="unsure" data-note="{_attr(c["note"] or "Źródła tego nie potwierdzają.")}">{c["text"]}</mark>'
         else:
             c["status"] = "ok" if verdict == "supported" else "unchecked"
@@ -337,7 +346,7 @@ def check_diagrams(markdown: str, sources: list[dict]) -> tuple[str, list[str]]:
         flagged_all.extend(flagged)
         note = "; ".join(flagged[:6])
         return (m.group(0) + "\n\n" +
-                f'<mark class="unsure" data-note="Tych elementów diagramu nie ma w źródłach.">⚠ Niepotwierdzone w źródłach: {html.escape(note)}</mark>')
+                f'<mark class="unsure badge-only" data-note="Tych elementów diagramu nie ma w źródłach.">Niepotwierdzone w źródłach: {html.escape(note)}</mark>')
     return re.sub(r"```mermaid\n([\s\S]*?)```", review, markdown), flagged_all
 
 
