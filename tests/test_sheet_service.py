@@ -85,3 +85,13 @@ def test_flow_and_cards_are_checked_and_images_resolved():
     assert not any(t.startswith(("[Ważne]", "->", "img")) for t in texts)
     out = ss.resolve_images(md, [{"n": 2, "url": "https://x/a.png"}])
     assert "![Schemat](https://x/a.png)" in out and "img: https://x/a.png" in out and "img:9" not in out
+
+
+def test_parse_verdicts():
+    text = ("1 | S | „The war began in 1618”\n2 | P | rok się nie zgadza\n**3** | C | inna data | Wojna trwała do 1648 [1].\n"
+            "4 | U | brak\nśmieci\n")
+    r = ss.parse_verdicts(text)
+    assert r[1] == {"verdict": "supported", "quote": "The war began in 1618", "note": "", "fix": ""}
+    assert r[2]["verdict"] == "partial" and r[2]["note"] == "rok się nie zgadza"
+    assert r[3]["verdict"] == "contradicted" and r[3]["fix"] == "Wojna trwała do 1648 [1]."
+    assert r[4]["verdict"] == "unsupported" and len(r) == 4

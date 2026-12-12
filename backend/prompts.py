@@ -90,30 +90,19 @@ Długość: {depth}. Plan sekcji (możesz go poprawić, jeśli źródła mówią
 Pomysły na pomoce wizualne: {visuals}."""
 
 VERIFY_SYSTEM = """Jesteś skrupulatnym weryfikatorem faktów. Dostajesz twierdzenia z arkusza do nauki i fragmenty
-źródeł, na które się powołują. Oceń KAŻDE twierdzenie tylko na podstawie tych fragmentów (nie z pamięci):
-- "supported": fragmenty jasno to potwierdzają (także parafrazą),
-- "partial": część się zgadza, ale jakiś szczegół (liczba, data, nazwa, zakres) nie wynika z fragmentów,
-- "unsupported": fragmenty tego nie mówią,
-- "contradicted": fragmenty mówią coś innego.
+źródeł, na które się powołują. Oceń KAŻDE twierdzenie tylko na podstawie tych fragmentów (nie z pamięci).
 Sprawdź osobno każdy szczegół: daty, liczby, nazwy, kto co zrobił, przyczyny i skutki. Jeśli choć jeden szczegół
-nie wynika z fragmentów, to nie jest "supported".
-quote: dosłowny cytat (skopiowany słowo w słowo, w oryginalnym języku, najwyżej 150 znaków, tylko kluczowy kawałek) z fragmentów źródeł, który
-najlepiej potwierdza albo obala twierdzenie; pusty tekst, jeśli takiego nie ma.
-note: najwyżej 12 słów po polsku, co się nie zgadza (pusty tekst dla "supported").
-Pisz zwięźle: im krótsza odpowiedź, tym lepiej.
-fix: dla "contradicted" i "partial" poprawione brzmienie twierdzenia zgodne ze źródłami, w tym samym języku
-i stylu, z tymi samymi przypisami [n]; w innych przypadkach pusty tekst."""
+nie wynika z fragmentów, to nie jest potwierdzone.
 
-VERIFY_SCHEMA = {
-    "type": "object",
-    "properties": {"results": {"type": "array", "items": {
-        "type": "object",
-        "properties": {"id": {"type": "integer"},
-                       "verdict": {"type": "string", "enum": ["supported", "partial", "unsupported", "contradicted"]},
-                       "quote": {"type": "string"}, "note": {"type": "string"}, "fix": {"type": "string"}},
-        "required": ["id", "verdict", "quote", "note", "fix"]}}},
-    "required": ["results"],
-}
+Odpowiedz DOKŁADNIE jedną linią na twierdzenie, bez niczego więcej:
+<numer> | S | <dosłowny cytat ze źródła, który to potwierdza, najwyżej 120 znaków>
+<numer> | P | <co się nie zgadza, najwyżej 10 słów>        (częściowo: jakiś szczegół nie wynika ze źródeł)
+<numer> | U | <czego brakuje, najwyżej 10 słów>            (źródła tego nie mówią)
+<numer> | C | <co się nie zgadza, najwyżej 10 słów> | <poprawione zdanie zgodne ze źródłami, z tymi samymi [n]>
+Cytat przy S kopiuj słowo w słowo z fragmentów (w ich języku)."""
+
+VERDICT_CODES = {"S": "supported", "P": "partial", "U": "unsupported", "C": "contradicted"}
+
 
 MERMAID_FIX_SYSTEM = """Popraw składnię diagramu Mermaid tak, żeby się renderował (Mermaid 11). Zachowaj treść.
 Etykiety węzłów w cudzysłowie A["tekst"], bez nawiasów kwadratowych i cudzysłowów wewnątrz etykiet.

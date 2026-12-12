@@ -211,18 +211,40 @@ def evidence_for(claim: dict, sources: dict[int, dict], windows: int = 4, limit:
     return "\n".join(f"[{n}] {t}" for _, n, t in picked) or "(brak pasujących fragmentów)"
 
 
+def parse_verdicts(text: str) -> dict[int, dict]:
+    """Lines "id | S | quote", "id | P | note", "id | U | note", "id | C | note | fixed sentence"."""
+    out = {}
+    for line in text.splitlines():
+        parts = [p.strip() for p in line.strip().strip("`*").split("|")]
+        if len(parts) < 2:
+            continue
+        num = re.sub(r"\D", "", parts[0])
+        code = parts[1][:1].upper()
+        if not num or code not in prompts.VERDICT_CODES:
+            continue
+        verdict = prompts.VERDICT_CODES[code]
+        third = parts[2].strip('"„”') if len(parts) > 2 else ""
+        out[int(num)] = {"verdict": verdict, "quote": third if code == "S" else "",
+                         "note": "" if code == "S" else third,
+                         "fix": "|".join(parts[3:]).strip() if code == "C" and len(parts) > 3 else ""}
+    return out
+
+
 def _check(batch: list[dict], by_n: dict, **evidence_kw) -> dict[int, dict]:
+    """One request checks several claims; a compact line format (not JSON) keeps the answer short and fast."""
     blocks = [f"### Twierdzenie {c['id']}\n{c['text']}\nFragmenty źródeł:\n{evidence_for(c, by_n, **evidence_kw)}"
               for c in batch]
     gentle.breathe()                       # a short idle moment for the screen between requests
     try:
-        data = ollama.complete_json([{"role": "system", "content": prompts.VERIFY_SYSTEM},
-                                     {"role": "user", "content": "\n\n".join(blocks)}],
-                                    prompts.VERIFY_SCHEMA, max_tokens=1800)
+        text = ollama.complete([{"role": "system", "content": prompts.VERIFY_SYSTEM},
+                                {"role": "user", "content": "\n\n".join(blocks)}],
+                               temperature=0.1, max_tokens=120 * len(batch) + 100)
     except ollama.AIError as exc:
         log.warning("Verification batch failed: %s", exc)
         return {}
-    return {r["id"]: r for r in data.get("results", []) if isinstance(r, dict) and isinstance(r.get("id"), int)}
+    found = parse_verdicts(text)
+    ids = {c["id"] for c in batch}
+    return {k: v for k, v in found.items() if k in ids}
 
 
 def quote_found(quote: str, sources: list[dict]) -> bool:
