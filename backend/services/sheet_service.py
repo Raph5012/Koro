@@ -14,13 +14,13 @@ from datetime import date
 from backend import prompts
 from backend.db.session import session_scope
 from backend.models import Sheet, Topic
-from backend.providers import ollama
+from backend.providers import gentle, ollama
 from backend.research import gather as gather_mod
 from backend.research import web
 
 log = logging.getLogger(__name__)
 _job_lock = threading.Lock()           # one sheet at a time: Ollama answers one request at a time anyway
-VERIFY_BATCH = 7
+VERIFY_BATCH = 9
 CITE = re.compile(r"\[(\d{1,2})\]")
 
 
@@ -214,6 +214,7 @@ def evidence_for(claim: dict, sources: dict[int, dict], windows: int = 4, limit:
 def _check(batch: list[dict], by_n: dict, **evidence_kw) -> dict[int, dict]:
     blocks = [f"### Twierdzenie {c['id']}\n{c['text']}\nFragmenty źródeł:\n{evidence_for(c, by_n, **evidence_kw)}"
               for c in batch]
+    gentle.breathe()                       # a short idle moment for the screen between requests
     try:
         data = ollama.complete_json([{"role": "system", "content": prompts.VERIFY_SYSTEM},
                                      {"role": "user", "content": "\n\n".join(blocks)}],
@@ -366,7 +367,7 @@ def sources_prompt(sources: list[dict]) -> str:
 
 # ---------- the whole job ----------
 def generate(topic_id: int, emit) -> None:
-    with _job_lock:
+    with _job_lock, gentle.gentle():       # low priority for the model server: the PC stays usable
         _generate(topic_id, emit)
 
 
@@ -403,6 +404,7 @@ def _generate(topic_id: int, emit) -> None:
         emit("sources", {"sources": [{k: v for k, v in x.items() if k != "text"} for x in sources], "images": images})
 
         emit("status", {"text": "Piszę arkusz ze źródeł", "step": 3})
+        gentle.calm_model_server()
         system = prompts.WRITE_SYSTEM.format(
             lang_name=prompts.LANG_NAME.get(lang, "polsku"), today=today, depth=prompts.DEPTH[depth],
             sections=", ".join(plan.get("sections", [])) or "dobierz sam",
@@ -423,9 +425,9 @@ def _generate(topic_id: int, emit) -> None:
         t_write = time.monotonic() - t0
 
         claims = extract_claims(markdown)
-        emit("status", {"text": f"Sprawdzam {len(claims)} twierdzeń ze źródłami", "step": 4})
+        emit("status", {"text": f"Arkusz gotowy do czytania. Sprawdzam {len(claims)} twierdzeń ze źródłami", "step": 4})
         checked = verify_claims(claims, sources, on_progress=lambda d, n, rnd: emit("status", {"text": (
-            f"Sprawdzam twierdzenia ze źródłami ({d}/{n})" if rnd == 1 else
+            f"Możesz już czytać. Sprawdzam twierdzenia ze źródłami ({d}/{n})" if rnd == 1 else
             f"Drugie sprawdzenie wątpliwych twierdzeń ({d}/{n})"), "step": 4}))
         final = apply_verification(markdown, checked)
         final, diagram_flags = check_diagrams(final, sources)

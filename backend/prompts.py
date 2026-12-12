@@ -97,9 +97,10 @@ VERIFY_SYSTEM = """Jesteś skrupulatnym weryfikatorem faktów. Dostajesz twierdz
 - "contradicted": fragmenty mówią coś innego.
 Sprawdź osobno każdy szczegół: daty, liczby, nazwy, kto co zrobił, przyczyny i skutki. Jeśli choć jeden szczegół
 nie wynika z fragmentów, to nie jest "supported".
-quote: dosłowny cytat (skopiowany słowo w słowo, w oryginalnym języku, do 300 znaków) z fragmentów źródeł, który
+quote: dosłowny cytat (skopiowany słowo w słowo, w oryginalnym języku, najwyżej 150 znaków, tylko kluczowy kawałek) z fragmentów źródeł, który
 najlepiej potwierdza albo obala twierdzenie; pusty tekst, jeśli takiego nie ma.
-note: jedno krótkie zdanie po polsku, co się nie zgadza (pusty tekst dla "supported").
+note: najwyżej 12 słów po polsku, co się nie zgadza (pusty tekst dla "supported").
+Pisz zwięźle: im krótsza odpowiedź, tym lepiej.
 fix: dla "contradicted" i "partial" poprawione brzmienie twierdzenia zgodne ze źródłami, w tym samym języku
 i stylu, z tymi samymi przypisami [n]; w innych przypadkach pusty tekst."""
 
