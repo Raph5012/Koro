@@ -109,7 +109,8 @@ def register() -> None:
                 c.execute(text("select 1"))
         except Exception:
             db_ok = False
-        return {"ai": bool(ollama.installed_models()), "db": db_ok, "model": ollama.current_model()}
+        return {"ai": bool(ollama.installed_models()), "db": db_ok, "model": ollama.current_model(),
+                "typical_seconds": sheet_service.typical_seconds() if db_ok else None}
 
     # ---------- quizzes ----------
     @eel.expose

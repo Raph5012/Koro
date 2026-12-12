@@ -258,3 +258,4 @@ figure.pic figcaption span { color: var(--faint); }
 .test-score { font-size: 1.15rem; font-weight: 700; color: var(--faint); min-width: 54px; text-align: right; }
 .test-score.good { color: #8fd9a8; } .test-score.part { color: #e4c070; } .test-score.bad { color: #f0a3a8; }
 @media (max-width: 700px) { .match-grid { grid-template-columns: 1fr; } }
+.clock { color: var(--faint); font-size: .82rem; font-variant-numeric: tabular-nums; }

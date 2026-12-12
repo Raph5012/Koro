@@ -482,8 +482,13 @@ def stats() -> list[dict]:
             sheet = _latest_sheet(s, t.id)
             n_items = s.query(func.count(QuizItem.id)).filter(QuizItem.topic_id == t.id).scalar() if sheet else 0
             recent = (s.query(Attempt).filter(Attempt.topic_id == t.id).order_by(Attempt.id.desc()).limit(30).all())
+            last_by_item = {}
+            for item_id, score in (s.query(Attempt.item_id, Attempt.score).filter(Attempt.topic_id == t.id)
+                                   .order_by(Attempt.id).all()):
+                last_by_item[item_id] = score
+            due = sum(1 for v in last_by_item.values() if v < 1)
             out.append({"id": t.id, "title": t.title, "ready": bool(sheet), "items": n_items,
                         "answers": s.query(func.count(Attempt.id)).filter(Attempt.topic_id == t.id).scalar(),
-                        "accuracy": round(100 * sum(a.score for a in recent) / len(recent)) if recent else None,
+                        "due": due, "accuracy": round(100 * sum(a.score for a in recent) / len(recent)) if recent else None,
                         "last": recent[0].created_at.astimezone(timezone.utc).isoformat() if recent else None})
         return out

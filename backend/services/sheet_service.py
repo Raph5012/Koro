@@ -39,15 +39,28 @@ def create_topic(query: str, lang: str = "pl", depth: str = "normal") -> dict:
 
 
 def list_topics() -> list[dict]:
+    """Sidebar list. Only the newest sheet's status and stats per topic: the sheets' text and claims are big and
+    the list is reloaded often."""
     with session_scope() as s:
         topics = s.query(Topic).order_by(Topic.updated_at.desc()).all()
+        latest = {}
+        for sid, tid, status, stats in (s.query(Sheet.id, Sheet.topic_id, Sheet.status, Sheet.stats)
+                                        .order_by(Sheet.id).all()):
+            latest[tid] = (status, stats or {})
         out = []
         for t in topics:
-            last = t.sheets[-1] if t.sheets else None
+            status, stats = latest.get(t.id, ("none", {}))
             out.append({"id": t.id, "title": t.title, "updated": t.updated_at.isoformat(),
-                        "status": last.status if last else "none",
-                        "unsure": (last.stats or {}).get("unsure", 0) if last else 0})
+                        "status": status, "unsure": stats.get("unsure", 0)})
         return out
+
+
+def typical_seconds() -> int | None:
+    """How long a sheet usually takes here (median of the last 6), shown while one is being made."""
+    with session_scope() as s:
+        rows = (s.query(Sheet.stats).filter(Sheet.status == "ready").order_by(Sheet.id.desc()).limit(6).all())
+    secs = sorted(r[0]["seconds"] for r in rows if r[0] and r[0].get("seconds"))
+    return secs[len(secs) // 2] if secs else None
 
 
 def get_topic(topic_id: int) -> dict | None:

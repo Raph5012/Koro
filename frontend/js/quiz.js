@@ -386,7 +386,8 @@ const Quiz = (() => {
       const row = el('div', 'test-row');
       const info = el('div', 'test-info');
       info.append(el('div', 'test-title', r.title));
-      info.append(el('div', 'muted', r.answers ? `${r.answers} odpowiedzi · ostatnio ${ago(r.last)}` : 'Jeszcze nie ćwiczone'));
+      info.append(el('div', 'muted', r.answers ? `${r.answers} odpowiedzi · ostatnio ${ago(r.last)}` +
+        (r.due ? ` · ${r.due} do powtórki` : '') : 'Jeszcze nie ćwiczone'));
       const score = el('div', 'test-score', r.accuracy == null ? '–' : `${r.accuracy}%`);
       if (r.accuracy != null) score.classList.add(r.accuracy >= 80 ? 'good' : r.accuracy >= 50 ? 'part' : 'bad');
       score.title = 'Wynik z ostatnich 30 odpowiedzi';

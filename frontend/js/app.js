@@ -2,7 +2,7 @@
 // LearningApp page: topic list, start screen, live sheet (streamed while written), verification and sources.
 
 const $ = id => document.getElementById(id);
-const state = { topics: [], current: null, live: {}, renderTimer: null };
+const state = { topics: [], current: null, live: {}, renderTimer: null, renderCost: 0, typical: null };
 const EXAMPLES = ['Fotosynteza', 'Wojna trzydziestoletnia', 'Jak działa kredyt hipoteczny', 'Układ odpornościowy',
   'Sztuczna inteligencja: jak działają modele językowe', 'Rewolucja francuska'];
 
@@ -108,7 +108,7 @@ async function createTopic() {
   if (t.error) return alert(t.error);
   $('topic-input').value = '';
   autosize();
-  state.live[t.id] = { md: '', title: t.title, step: 1, status: 'Zaczynam' };
+  state.live[t.id] = { md: '', title: t.title, step: 1, status: 'Zaczynam', started: Date.now() };
   await loadTopics();
   openTopic(t.id);
 }
@@ -116,9 +116,9 @@ async function createTopic() {
 // ---------- live events from Python ----------
 eel.expose(sheet_event);
 function sheet_event(topicId, kind, data) {
-  const live = state.live[topicId] ||= { md: '', step: 1, status: '' };
+  const live = state.live[topicId] ||= { md: '', step: 1, status: '', started: Date.now() };
   const visible = state.current === topicId;
-  if (kind === 'start') { live.md = ''; live.sources = null; }
+  if (kind === 'start') { live.md = ''; live.sources = null; live.started ||= Date.now(); }
   if (kind === 'status') {
     live.step = data.step; live.status = data.text;
     if (visible) showProgress(data.step, data.text);
@@ -132,6 +132,7 @@ function sheet_event(topicId, kind, data) {
   if (kind === 'token') { live.md += data.text; if (visible) scheduleRender(); }
   if (kind === 'done') {
     delete state.live[topicId];
+    notifyDone(data.topic?.title || live.title);
     loadTopics();
     if (visible) { $('progress').hidden = true; $('regen').hidden = false; showSheet(data.topic.sheet); }
   }
@@ -144,7 +145,9 @@ function sheet_event(topicId, kind, data) {
 
 function scheduleRender() {
   if (state.renderTimer) return;
-  state.renderTimer = setTimeout(() => { state.renderTimer = null; renderLive(); }, 120);
+  // a long sheet takes longer to re-render: wait at least 4x the last render, so the window stays smooth
+  const wait = Math.min(1500, Math.max(150, state.renderCost * 4));
+  state.renderTimer = setTimeout(() => { state.renderTimer = null; renderLive(); }, wait);
 }
 
 function renderLive() {
@@ -153,8 +156,10 @@ function renderLive() {
   const sc = $('scroll');
   const atBottom = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 120;
   const el = $('sheet');
+  const t0 = performance.now();
   el.innerHTML = Render.toHtml(live.md, live.images);
   Render.decorate(el, { drawDiagrams: false });
+  state.renderCost = performance.now() - t0;
   el.classList.toggle('streaming-caret', live.step === 3);
   if (atBottom && live.step === 3) sc.scrollTop = sc.scrollHeight;
 }
@@ -162,10 +167,29 @@ function renderLive() {
 function showProgress(step, text) {
   $('progress').hidden = false;
   $('progress-text').textContent = text || '';
+  tickClock();
   document.querySelectorAll('#steps li').forEach(li => {
     const n = +li.dataset.step;
     li.className = n < step ? 'done' : n === step ? 'now' : '';
   });
+}
+
+// elapsed time next to the progress text, and how long a sheet usually takes here
+function tickClock() {
+  const live = state.live[state.current];
+  const el = $('progress-clock');
+  if (!live || !live.started || $('progress').hidden) { el.textContent = ''; return; }
+  const s = Math.round((Date.now() - live.started) / 1000);
+  const mmss = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  el.textContent = state.typical ? `${mmss} · zwykle ok. ${Math.max(1, Math.round(state.typical / 60))} min` : mmss;
+}
+setInterval(tickClock, 1000);
+
+// a finished sheet while the window is in the background: say so in the window title / taskbar
+function notifyDone(title) {
+  if (document.hasFocus()) return;
+  document.title = `✓ Gotowe: ${title || 'arkusz'}`;
+  window.addEventListener('focus', () => { document.title = 'LearningApp'; }, { once: true });
 }
 
 function showError(text) {
@@ -359,6 +383,7 @@ async function refreshStatus() {
   $('dot-ai').className = 'dot ' + (s.ai ? 'ok' : 'bad');
   $('dot-db').className = 'dot ' + (s.db ? 'ok' : 'bad');
   $('dot-ai').title = 'Model: ' + (s.model || '?');
+  if (s.typical_seconds) state.typical = s.typical_seconds;
 }
 
 // ---------- views (icon rail) ----------
@@ -393,7 +418,7 @@ function init() {
   $('regen').onclick = async () => {
     const id = state.current;
     if (!id) return;
-    state.live[id] = { md: '', title: $('top-title').textContent, step: 1, status: 'Zaczynam od nowa' };
+    state.live[id] = { md: '', title: $('top-title').textContent, step: 1, status: 'Zaczynam od nowa', started: Date.now() };
     await call('topic_regenerate', id);
     openTopic(id);
   };
