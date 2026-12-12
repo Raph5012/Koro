@@ -171,8 +171,11 @@ def ensure_shortcuts() -> None:
             if not folder.is_dir():
                 continue
             path = folder / f"{TITLE}.lnk"
-            if folder != places[0] and not path.exists():
-                continue                    # only refresh a Desktop shortcut the user has; always keep Start Menu
+            marker = data_dir() / "desktop_shortcut_made"
+            if folder != places[0] and not path.exists() and marker.exists():
+                continue                    # made once; if the user deleted it, leave it deleted
+            if folder != places[0]:
+                marker.touch()
             lnk = wsh.CreateShortcut(str(path))
             lnk.TargetPath, lnk.Arguments, lnk.WorkingDirectory = exe, args, str(ROOT)
             lnk.IconLocation, lnk.Description = f"{ICON},0", "Learn any topic from verified sources"
