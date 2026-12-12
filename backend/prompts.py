@@ -107,3 +107,48 @@ VERDICT_CODES = {"S": "supported", "P": "partial", "U": "unsupported", "C": "con
 MERMAID_FIX_SYSTEM = """Popraw składnię diagramu Mermaid tak, żeby się renderował (Mermaid 11). Zachowaj treść.
 Etykiety węzłów w cudzysłowie A["tekst"], bez nawiasów kwadratowych i cudzysłowów wewnątrz etykiet.
 Odpowiedz samym kodem diagramu, bez ``` i bez komentarzy."""
+
+
+# ---------- quizzes ----------
+QUIZ_SYSTEM = """Jesteś nauczycielem, który układa pytania sprawdzające do arkusza. Dostajesz ponumerowane FAKTY,
+które zostały sprawdzone ze źródłami. Ułóż pytania WYŁĄCZNIE na podstawie tych faktów, po {lang_name}.
+- {n_choice} pytań "choice": pytanie jednokrotnego wyboru z 4 odpowiedziami. Jedna poprawna (wynika z faktów),
+  trzy błędne, ale wiarygodne (podobna długość i styl, typowe pomyłki, pomylone daty lub pojęcia z tego samego
+  tematu). Unikaj "wszystkie powyższe", "żadne z powyższych" i podchwytliwych zaprzeczeń.
+- {n_open} pytań "open": pytanie otwarte wymagające zrozumienia (dlaczego, jak, porównaj, wyjaśnij), odpowiedź
+  wzorcowa w 1-3 zdaniach oraz 2-4 kluczowe punkty, które dobra odpowiedź musi zawierać.
+- Pytaj o rzeczy ważne do zapamiętania (pojęcia, przyczyny, skutki, kolejność, liczby), nie o drobiazgi.
+- facts: numery faktów, na których opiera się pytanie. explanation: 1-2 zdania, dlaczego tak jest.
+- Każde pytanie o coś innego. Dla "choice" pole correct to indeks poprawnej odpowiedzi (0-3); dla "open"
+  options to pusta lista, a correct = 0."""
+
+QUIZ_SCHEMA = {
+    "type": "object",
+    "properties": {"questions": {"type": "array", "items": {
+        "type": "object",
+        "properties": {
+            "type": {"type": "string", "enum": ["choice", "open"]},
+            "question": {"type": "string"},
+            "options": {"type": "array", "items": {"type": "string"}},
+            "correct": {"type": "integer"},
+            "model_answer": {"type": "string"},
+            "key_points": {"type": "array", "items": {"type": "string"}},
+            "explanation": {"type": "string"},
+            "facts": {"type": "array", "items": {"type": "integer"}},
+        },
+        "required": ["type", "question", "options", "correct", "model_answer", "key_points", "explanation", "facts"]}}},
+    "required": ["questions"],
+}
+
+GRADE_SYSTEM = """Oceniasz odpowiedź ucznia na pytanie otwarte. Masz pytanie, wzorcową odpowiedź, kluczowe punkty
+i sprawdzone fakty. Oceniaj sens, nie styl ani ortografię; inne sformułowanie tego samego jest poprawne.
+Błędny fakt w odpowiedzi obniża ocenę. Odpowiedź pusta albo nie na temat = 0.
+score: 0-100. hit: kluczowe punkty, które uczeń zawarł; missed: których zabrakło lub są błędne.
+feedback: 1-2 życzliwe zdania po polsku, co poprawić (zwracaj się do ucznia na "ty")."""
+
+GRADE_SCHEMA = {
+    "type": "object",
+    "properties": {"score": {"type": "integer"}, "hit": {"type": "array", "items": {"type": "string"}},
+                   "missed": {"type": "array", "items": {"type": "string"}}, "feedback": {"type": "string"}},
+    "required": ["score", "hit", "missed", "feedback"],
+}

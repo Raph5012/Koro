@@ -22,6 +22,7 @@ log = logging.getLogger(__name__)
 _job_lock = threading.Lock()           # one sheet at a time: Ollama answers one request at a time anyway
 VERIFY_BATCH = 9
 CITE = re.compile(r"\[(\d{1,2})\]")
+MATH = re.compile(r"\$\$[^$]+\$\$|\$[^$\n]+\$")
 
 
 # ---------- topics ----------
@@ -127,9 +128,9 @@ def extract_claims(markdown: str) -> list[dict]:
             continue
         body = re.sub(r"^(>\s*)*(💡\s*)?(\d+[.)]\s+|[-*+]\s+)?", "", stripped)
         for sent in _sentences(body):
-            plain = CITE.sub("", sent)
+            plain = MATH.sub("", CITE.sub("", sent))        # formulas are not claims: their digits are not facts
             if CITE.search(sent) or re.search(r"\d", plain):
-                if len(plain.strip()) > 12:
+                if len(plain.strip(" .,:;")) > 12:
                     claims.append({"line": i, "text": sent.strip(), "table": False})
     for n, c in enumerate(claims, 1):
         c["id"] = n
@@ -294,7 +295,14 @@ def verify_claims(claims: list[dict], sources: list[dict], on_progress=lambda do
 
 
 def _attr(text: str) -> str:
-    return html.escape(CITE.sub("", text), quote=True)
+    # "$" escaped too: the page renders $...$ as math, and math inside an attribute broke the HTML
+    return html.escape(CITE.sub("", text), quote=True).replace("$", "&#36;")
+
+
+def _same_topic(fix: str, original: str) -> bool:
+    """A correction must be about the same thing (shared words), not some other sentence from the sources."""
+    a, b = stems(CITE.sub("", original)), stems(CITE.sub("", fix))
+    return bool(a) and len(a & b) >= max(1, 0.3 * min(len(a), len(b)))
 
 
 def apply_verification(markdown: str, claims: list[dict]) -> str:
@@ -316,7 +324,8 @@ def apply_verification(markdown: str, claims: list[dict]) -> str:
             else:
                 c["status"] = "ok" if verdict == "supported" else "unchecked"
             continue
-        if verdict == "contradicted" and fix and fix != c["text"] and CITE.search(fix):
+        if (verdict == "contradicted" and fix and fix != c["text"] and CITE.search(fix)
+                and _same_topic(fix, c["text"])):
             c["status"] = "fixed"
             new = f'<mark class="fixed" data-note="{_attr("Poprawione po sprawdzeniu. Było: " + CITE.sub("", c["text"]))}">{fix}</mark>'
         elif verdict in ("unsupported", "partial", "contradicted"):

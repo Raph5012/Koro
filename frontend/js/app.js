@@ -51,17 +51,21 @@ async function loadTopics() {
 // ---------- screens ----------
 function showStart() {
   state.current = null;
-  $('start').hidden = false;
-  $('sheet-wrap').hidden = true;
+  setRail('learn');
+  Quiz.showSection('start');
   $('regen').hidden = true;
+  $('quiz-top').hidden = true;
+  localStorage.removeItem('lastTopic');
   $('top-title').textContent = 'LearningApp';
   document.querySelectorAll('#topic-list li').forEach(li => li.classList.remove('active'));
   $('topic-input').focus();
 }
 
 function resetSheetView() {
-  $('start').hidden = true;
-  $('sheet-wrap').hidden = false;
+  setRail('learn');
+  Quiz.showSection('sheet-wrap');
+  $('quiz-top').hidden = true;
+  $('quiz-cta').hidden = true;
   $('sheet').innerHTML = '';
   $('sheet-error').hidden = true;
   $('verify-bar').hidden = true;
@@ -73,6 +77,8 @@ function resetSheetView() {
 
 async function openTopic(id) {
   state.current = id;
+  state.sheet = null;
+  localStorage.setItem('lastTopic', id);
   resetSheetView();
   loadTopics();
   const live = state.live[id];
@@ -84,7 +90,7 @@ async function openTopic(id) {
     return;
   }
   const t = await call('topic_get', id);
-  if (t.error) return showError(t.error);
+  if (t.error) return /Nie ma takiego/.test(t.error) ? showStart() : showError(t.error);
   $('top-title').textContent = t.title;
   $('regen').hidden = false;
   if (!t.sheet) return;
@@ -170,6 +176,10 @@ function showError(text) {
 // ---------- finished sheet ----------
 async function showSheet(sheet) {
   if (!sheet) return;
+  state.sheet = sheet;
+  const ready = sheet.status === 'ready';
+  $('quiz-top').hidden = !ready;
+  $('quiz-cta').hidden = !ready;
   const el = $('sheet');
   el.classList.remove('streaming-caret');
   el.innerHTML = Render.toHtml(sheet.markdown, sheet.stats?.images);
@@ -351,7 +361,29 @@ async function refreshStatus() {
   $('dot-ai').title = 'Model: ' + (s.model || '?');
 }
 
+// ---------- views (icon rail) ----------
+function setRail(view) {
+  document.querySelectorAll('.rail-btn[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+}
+
+function startQuiz() {
+  if (!state.current || !state.sheet || state.sheet.status !== 'ready') return;
+  Quiz.open(state.current, state.sheet.sources);
+}
+
 function init() {
+  document.querySelectorAll('.rail-btn[data-view]').forEach(b => b.onclick = () => {
+    setRail(b.dataset.view);
+    if (b.dataset.view === 'tests') Quiz.overview();
+    else if (state.current) openTopic(state.current); else showStart();
+  });
+  $('quiz-start').onclick = startQuiz;
+  $('quiz-top').onclick = startQuiz;
+  $('quiz-back').onclick = () => Quiz.close();
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey && e.key.toLowerCase() === 'q' && !$('sheet-wrap').hidden) { e.preventDefault(); startQuiz(); }
+    if (e.ctrlKey && e.key.toLowerCase() === 'n') { e.preventDefault(); showStart(); }
+  });
   $('topic-input').addEventListener('input', autosize);
   $('topic-input').addEventListener('keydown', e => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); createTopic(); }
@@ -376,7 +408,8 @@ function init() {
   loadModels();
   refreshStatus();
   setInterval(refreshStatus, 30000);
-  showStart();
+  const last = +localStorage.getItem('lastTopic');      // come back to where you were
+  if (last) openTopic(last); else showStart();
 }
 
 init();

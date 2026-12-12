@@ -95,3 +95,13 @@ def test_parse_verdicts():
     assert r[2]["verdict"] == "partial" and r[2]["note"] == "rok się nie zgadza"
     assert r[3]["verdict"] == "contradicted" and r[3]["fix"] == "Wojna trwała do 1648 [1]."
     assert r[4]["verdict"] == "unsupported" and len(r) == 4
+
+
+def test_formulas_are_not_claims_and_notes_escape_math():
+    from backend.services.sheet_service import _attr, _same_topic, extract_claims
+    md = "Tekst.\n    $$6CO_2 + 6H_2O \\rightarrow C_6H_{12}O_6$$\nW 1779 Ingenhousz odkrył rolę światła [1]."
+    texts = [c["text"] for c in extract_claims(md)]
+    assert texts == ["W 1779 Ingenhousz odkrył rolę światła [1]."]
+    assert "$" not in _attr("Było: $x^2$")
+    assert not _same_topic("Fotosynteza zachodzi w dwóch etapach [1]", "$$6CO_2 + 6H_2O$$")
+    assert _same_topic("Cykl Calvina zachodzi w stromie [2]", "Cykl Calvina zachodzi w tylakoidach [2]")

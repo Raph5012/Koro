@@ -8,7 +8,7 @@ from functools import wraps
 import eel
 
 from backend.providers import ollama
-from backend.services import sheet_service
+from backend.services import quiz_service, sheet_service
 
 log = logging.getLogger(__name__)
 
@@ -31,6 +31,15 @@ def _emitter(topic_id: int):
         try:
             eel.sheet_event(topic_id, kind, data)()
         except Exception:                 # page closed or reloading: the sheet is still saved
+            pass
+    return emit
+
+
+def _quiz_emitter(topic_id: int):
+    def emit(kind: str, data: dict) -> None:
+        try:
+            eel.quiz_event(topic_id, kind, data)()
+        except Exception:
             pass
     return emit
 
@@ -101,3 +110,32 @@ def register() -> None:
         except Exception:
             db_ok = False
         return {"ai": bool(ollama.installed_models()), "db": db_ok, "model": ollama.current_model()}
+
+    # ---------- quizzes ----------
+    @eel.expose
+    @_safe
+    def quiz_prepare(topic_id):
+        return quiz_service.prepare(int(topic_id))
+
+    @eel.expose
+    @_safe
+    def quiz_generate_model(topic_id):
+        topic_id = int(topic_id)
+        threading.Thread(target=quiz_service.generate_model_questions, args=(topic_id, _quiz_emitter(topic_id)),
+                         daemon=True, name=f"quiz-{topic_id}").start()
+        return {"ok": True}
+
+    @eel.expose
+    @_safe
+    def quiz_session(topic_id, n=10):
+        return quiz_service.session(int(topic_id), int(n))
+
+    @eel.expose
+    @_safe
+    def quiz_answer(item_id, answer):
+        return quiz_service.check(int(item_id), answer)
+
+    @eel.expose
+    @_safe
+    def quiz_stats():
+        return quiz_service.stats()
