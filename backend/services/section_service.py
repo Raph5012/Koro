@@ -11,7 +11,8 @@ COLORS = {"gray", "blue", "teal", "green", "lime", "amber", "orange", "red", "pi
 
 
 def _dict(x: Section) -> dict:
-    return {"id": x.id, "name": x.name, "icon": x.icon, "color": x.color, "position": x.position}
+    return {"id": x.id, "name": x.name, "icon": x.icon, "color": x.color, "position": x.position,
+            "goals": x.goals or [], "level": x.level or ""}
 
 
 def list_sections() -> list[dict]:
@@ -32,7 +33,7 @@ def save_section(name: str, icon: str = "book", color: str = "gray", section_id:
                 raise ValueError("Nie ma takiej sekcji.")
         else:
             last = s.query(Section).order_by(Section.position.desc()).first()
-            x = Section(position=(last.position + 1) if last else 0)
+            x = Section(position=(last.position + 1) if last else 0, goals=[], level="", suggestions=[])
             s.add(x)
         x.name, x.icon, x.color = name, icon, color
         s.flush()

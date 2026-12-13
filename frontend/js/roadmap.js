@@ -1,0 +1,279 @@
+'use strict';
+// A section's own page: the learning map (stages of lessons in learning order, opened up deeper on demand,
+// marked "I know this" or mastered through quizzes) and the list of its lessons with their scores.
+
+const Road = (() => {
+  const r = { section: null, tab: 'map', data: null, status: '', editGoals: false, openNode: null, expanding: new Set() };
+  const body = () => $('road-body');
+  const LEVELS = [['zero', 'Zaczynam od zera'], ['basics', 'Znam podstawy'], ['advanced', 'Jestem zaawansowany']];
+  const STATE_LABEL = { known: 'Umiesz', mastered: 'Opanowane', learning: 'W trakcie' };
+  const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  async function open(sectionId, tab) {
+    closeDrawer();
+    if (r.section !== sectionId) { r.openNode = null; r.editGoals = false; r.status = ''; }
+    r.section = sectionId;
+    if (tab) r.tab = tab;
+    state.current = null;
+    setRail('learn');
+    Quiz.showSection('road');
+    $('regen').hidden = true; $('quiz-top').hidden = true; $('top-chip').innerHTML = '';
+    localStorage.setItem('lastTopic', 's' + sectionId);
+    document.querySelectorAll('.lessons li').forEach(li => li.classList.remove('active'));
+    document.querySelectorAll('.sec').forEach(g => g.classList.toggle('active', +g.dataset.id === sectionId));
+    header();
+    await refresh();
+  }
+
+  function header() {
+    const sec = sectionOf(r.section);
+    if (!sec) return;
+    $('top-title').textContent = sec.name;
+    $('road-chip').innerHTML = sectionChip(sec, 'lg');
+    $('road-name').textContent = sec.name;
+    document.querySelectorAll('#road-tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === r.tab));
+  }
+
+  async function refresh() {
+    const d = await call('roadmap_get', r.section);
+    if (d.error) { body().innerHTML = ''; body().append(h('div', 'error', d.error)); return; }
+    r.data = d;
+    const pct = d.total ? Math.round(100 * d.done / d.total) : 0;
+    $('road-progress').hidden = !d.total;
+    $('road-fill').style.width = pct + '%';
+    $('road-pct').textContent = `${d.done} z ${d.total} umiesz · ${pct}%`;
+    $('road-sub').textContent = d.goals.length ? 'Cele: ' + d.goals.join(' · ') : 'Ustal cele, a ułożę mapę nauki.';
+    r.tab === 'lessons' ? renderLessons() : renderMap();
+  }
+
+  // ---------- map ----------
+  function renderMap() {
+    const d = r.data;
+    const box = body();
+    box.innerHTML = '';
+    if (d.busy || r.status) {
+      const c = h('div', 'quiz-card muted');
+      c.append(h('span', 'spinner'), h('span', '', (r.status || 'Układam mapę nauki') + ' (ok. 30-60 s)'));
+      box.append(c);
+      return;
+    }
+    if (!d.branches.length || r.editGoals) return box.append(goalsForm(d));
+    const bar = h('div', 'road-tools');
+    const change = h('button', 'link-btn', 'Zmień cele i ułóż mapę od nowa');
+    change.onclick = () => { r.editGoals = true; renderMap(); };
+    bar.append(change);
+
+    const flat = [];
+    const walk = items => items.forEach(n => { flat.push(n); walk(n.children); });
+    d.branches.forEach(b => walk(b.nodes));
+    const next = flat.find(n => n.id === d.next_id);
+    if (next) {
+      const card = h('div', 'next-card');
+      card.append(h('div', 'next-label', d.done ? 'Następny krok' : 'Zacznij tutaj'), h('div', 'next-title', next.title));
+      if (next.summary) card.append(h('div', 'muted', next.summary));
+      card.append(actions(next, true));
+      box.append(card);
+    } else if (flat.length) {
+      box.append(h('div', 'next-card done', 'Cała mapa opanowana. Możesz rozwinąć dowolny temat głębiej albo dodać nowe cele.'));
+    }
+    d.branches.forEach((b, i) => {
+      const all = []; const w = items => items.forEach(n => { all.push(n); w(n.children); }); w(b.nodes);
+      const done = all.filter(n => n.state === 'known' || n.state === 'mastered').length;
+      const st = h('section', 'stage' + (all.length && done === all.length ? ' complete' : ''));
+      const head = h('div', 'stage-head');
+      const num = h('span', 'stage-num', String(i + 1));
+      const t = h('div', 'stage-titles');
+      t.append(h('div', 'stage-title', b.title));
+      if (b.goal) t.append(h('div', 'stage-goal', b.goal));
+      head.append(num, t, h('span', 'stage-count', `${done}/${all.length}`));
+      st.append(head, path(b.nodes, d.next_id));
+      box.append(st);
+    });
+    box.append(bar);
+  }
+
+  function path(nodes, nextId) {
+    const ol = h('ol', 'path');
+    nodes.forEach((n, i) => {
+      const li = h('li', `node ${n.state || 'todo'}` + (n.id === nextId ? ' next' : '') + (r.openNode === n.id ? ' open' : ''));
+      const mark = h('span', 'node-mark');
+      mark.innerHTML = n.state === 'known' || n.state === 'mastered'
+        ? '<svg class="ic" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>' : String(i + 1);
+      const main = h('div', 'node-main');
+      const row = h('button', 'node-row');
+      row.append(h('span', 'node-title', n.title));
+      const tag = tagText(n);
+      if (tag) row.append(h('span', 'node-tag ' + (n.state || ''), tag));
+      row.onclick = () => { r.openNode = r.openNode === n.id ? null : n.id; renderMap(); };
+      main.append(row);
+      if (r.openNode === n.id) {
+        if (n.summary) main.append(h('div', 'node-sum', n.summary));
+        main.append(actions(n, false));
+      }
+      if (n.children.length) main.append(path(n.children, nextId));
+      li.append(mark, main);
+      ol.append(li);
+    });
+    return ol;
+  }
+
+  function tagText(n) {
+    if (n.state === 'mastered') return `Opanowane · ${n.accuracy}%`;
+    if (n.state === 'known') return 'Umiesz';
+    if (n.topic_id && n.answers) return `${n.accuracy}% · ${n.answers} odp.`;
+    if (n.topic_id) return n.ready ? 'Lekcja gotowa' : 'Lekcja';
+    return '';
+  }
+
+  function actions(n, big) {
+    const row = h('div', 'node-actions');
+    if (!n.topic_id) {
+      const b = h('button', 'primary-btn sm', 'Ucz się');
+      b.title = 'Utwórz arkusz do nauki z tego tematu (sprawdzony w źródłach)';
+      b.onclick = () => learn(n, b);
+      row.append(b);
+    } else {
+      const o = h('button', n.ready ? 'ghost-btn bordered sm' : 'primary-btn sm', 'Otwórz lekcję');
+      o.onclick = () => openTopic(n.topic_id);
+      row.append(o);
+      if (n.ready) {
+        const q = h('button', 'primary-btn sm', 'Sprawdź się');
+        q.onclick = () => quiz(n.topic_id);
+        row.append(q);
+      }
+    }
+    const k = h('button', 'ghost-btn bordered sm' + (n.known ? ' on' : ''), n.known ? '✓ Umiem to' : 'Umiem to');
+    k.title = n.known ? 'Cofnij oznaczenie' : 'Znam ten temat: oznacz jako opanowany';
+    k.onclick = async () => { await call('roadmap_known', n.id, !n.known); await refresh(); loadTopics(); };
+    row.append(k);
+    if (!n.children.length && !big) {
+      const busy = r.expanding.has(n.id);
+      const e = h('button', 'ghost-btn sm', busy ? 'Rozwijam…' : 'Rozwiń głębiej');
+      e.title = 'Dodaj 3-5 bardziej zaawansowanych lekcji pod tym tematem';
+      e.disabled = busy;
+      e.onclick = () => { r.expanding.add(n.id); call('roadmap_expand', n.id, r.section); renderMap(); };
+      row.append(e);
+    }
+    return row;
+  }
+
+  function goalsForm(d) {
+    const sec = sectionOf(r.section);
+    const card = h('div', 'quiz-card goals-card');
+    card.append(h('h2', '', d.branches.length ? 'Zmień cele' : 'Co chcesz osiągnąć?'));
+    card.append(h('p', 'muted', 'Wpisz cele, każdy w osobnej linii, np. „Daytrading”, „Jak działa rynek od środka”, ' +
+      '„Polityka monetarna”. Ułożę z nich mapę lekcji w kolejności nauki: od podstaw do celu.'));
+    const ta = h('textarea', 'quiz-text');
+    ta.rows = 4;
+    ta.placeholder = sec ? `Cele w sekcji ${sec.name}` : 'Twoje cele';
+    ta.value = (d.goals || []).join('\n');
+    const lv = h('div', 'seg');
+    let level = d.level || 'zero';
+    for (const [v, label] of LEVELS) {
+      const b = h('button', v === level ? 'on' : '', label);
+      b.onclick = () => { level = v; lv.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
+      lv.append(b);
+    }
+    const go = h('button', 'primary-btn', 'Ułóż mapę nauki');
+    go.onclick = async () => {
+      const goals = ta.value.split(/\n|;/).map(x => x.trim()).filter(Boolean);
+      if (!goals.length) return ta.focus();
+      r.editGoals = false;
+      r.status = 'Zaczynam';
+      renderMap();
+      const res = await call('roadmap_generate', r.section, goals, level);
+      if (res.error) { r.status = ''; alert(res.error); refresh(); }
+    };
+    const acts = h('div', 'quiz-actions');
+    acts.append(go);
+    if (d.branches.length) {
+      const cancel = h('button', 'link-btn', 'Anuluj');
+      cancel.onclick = () => { r.editGoals = false; renderMap(); };
+      acts.append(cancel);
+    }
+    card.append(ta, h('div', 'pick-label', 'Twój poziom'), lv, acts);
+    if (d.branches.length) card.append(h('p', 'quiz-note', 'Nowa mapa zastąpi obecną. Twoje lekcje, wyniki i oznaczenia „Umiem to” zostaną przy tematach o tej samej nazwie.'));
+    setTimeout(() => ta.focus(), 30);
+    return card;
+  }
+
+  async function learn(n, btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Tworzę';
+    const t = await call('roadmap_learn', n.id);
+    if (t.error) { btn.disabled = false; btn.textContent = 'Ucz się'; return alert(t.error); }
+    startedTopic(t);
+  }
+
+  async function quiz(topicId) {
+    const t = await call('topic_get', topicId);
+    if (t.error) return alert(t.error);
+    state.current = topicId;
+    state.sheet = t.sheet;
+    $('top-title').textContent = t.title;
+    Quiz.open(topicId, t.sheet?.sources);
+  }
+
+  // ---------- lessons of the section ----------
+  async function renderLessons() {
+    const box = body();
+    box.innerHTML = '<div class="muted">Wczytuję</div>';
+    const rows = await call('quiz_stats');
+    box.innerHTML = '';
+    if (rows.error) return box.append(h('div', 'error', rows.error));
+    const mine = rows.filter(x => (x.section_id || 0) === r.section);
+    const add = h('button', 'ghost-btn bordered', '+ Nowa lekcja');
+    add.onclick = () => showStart(r.section);
+    if (!mine.length) {
+      box.append(h('p', 'muted', 'Brak lekcji. Zacznij od mapy nauki albo dodaj własny temat.'), add);
+      return;
+    }
+    for (const x of mine) {
+      const t = state.topics.find(y => y.id === x.id);
+      const row = h('div', 'test-row');
+      const info = h('div', 'test-info');
+      const title = h('div', 'test-title', x.title);
+      if (t?.mastered) title.prepend(h('span', 'ok-mark', '✓ '));
+      info.append(title, h('div', 'muted', !x.ready ? 'Arkusz w przygotowaniu' : x.answers
+        ? `${x.answers} odpowiedzi${x.due ? ` · ${x.due} do powtórki` : ''}${t?.mastered ? ' · opanowane' : ''}` : 'Jeszcze nie ćwiczone'));
+      const score = h('div', 'test-score', x.accuracy == null ? '–' : `${x.accuracy}%`);
+      if (x.accuracy != null) score.classList.add(x.accuracy >= 80 ? 'good' : x.accuracy >= 50 ? 'part' : 'bad');
+      const o = h('button', 'ghost-btn', 'Otwórz');
+      o.onclick = () => openTopic(x.id);
+      row.append(info, score, o);
+      if (x.ready) {
+        const q = h('button', 'ghost-btn bordered', 'Sprawdź się');
+        q.onclick = () => quiz(x.id);
+        row.append(q);
+      }
+      box.append(row);
+    }
+    const foot = h('div', 'quiz-actions'); foot.style.marginTop = '18px'; foot.append(add);
+    box.append(foot);
+  }
+
+  // ---------- events from Python ----------
+  function event(sectionId, kind, data) {
+    if (kind === 'suggestions') return refreshSuggestions(sectionId);
+    if (kind === 'done' && data.node_id) r.expanding.delete(data.node_id);
+    if (kind === 'error' && r.expanding.size) r.expanding.clear();
+    const here = r.section === sectionId && !$('road').hidden;
+    if (kind === 'status') { r.status = data.text; if (here) renderMap(); return; }
+    if (kind === 'done' || kind === 'error') {
+      r.status = '';
+      loadTopics();
+      if (kind === 'error') alert(data.text);
+      if (here) refresh();
+    }
+  }
+
+  function init() {
+    document.querySelectorAll('#road-tabs button').forEach(b => b.onclick = () => { r.tab = b.dataset.tab; header(); r.tab === 'lessons' ? renderLessons() : renderMap(); });
+    $('road-edit').onclick = () => { const sec = sectionOf(r.section); if (sec) openSectionModal(sec, () => header()); };
+  }
+
+  return { open, init, event, current: () => r.section, refresh };
+})();
+
+eel.expose(roadmap_event);
+function roadmap_event(sectionId, kind, data) { Road.event(sectionId, kind, data || {}); }

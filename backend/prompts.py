@@ -164,3 +164,50 @@ GRADE_SCHEMA = {
                    "missed": {"type": "array", "items": {"type": "string"}}, "feedback": {"type": "string"}},
     "required": ["score", "hit", "missed", "feedback"],
 }
+
+
+# ---------- learning map of a section ----------
+LEVELS = {"zero": "zaczyna od zera", "basics": "zna podstawy", "advanced": "jest zaawansowany"}
+
+ROADMAP_SYSTEM = """Jesteś doświadczonym nauczycielem, który układa programy nauczania. Uczeń chce opanować dziedzinę
+„{section}” i podał swoje CELE. Uczeń {level}. Dzisiejsza data: {today}.
+Ułóż mapę nauki po polsku:
+- branches: 3-6 etapów w sensownej kolejności nauki. Pierwszy etap to fundamenty potrzebne do reszty, potem etapy
+  prowadzące do celów ucznia. Każdy etap służy co najmniej jednemu celowi; razem pokrywają WSZYSTKIE cele.
+- Każdy etap: title (2-5 słów), goal (który cel ucznia realizuje, jego słowami), topics: 4-8 lekcji od
+  najprostszej do najtrudniejszej, każda wymaga tylko wiedzy z wcześniejszych lekcji.
+- Lekcja: title (konkretny temat na jeden arkusz do nauki, 2-8 słów, np. „Jak działa arkusz zleceń”),
+  summary (jedno krótkie zdanie bez podmiotu, np. „Co pokazuje arkusz zleceń i jak podaż i popyt ustalają cenę.”).
+- Tytuły zwykłą polską pisownią: wielka litera tylko na początku i w nazwach własnych.
+- Tylko uznane, rzeczywiście istniejące pojęcia, metody i instytucje. Nie wymyślaj nazw. Bez powtórzeń.
+- Dopasuj poziom: dla zaawansowanego pomiń oczywiste podstawy."""
+
+ROADMAP_SCHEMA = {
+    "type": "object",
+    "properties": {"branches": {"type": "array", "items": {
+        "type": "object",
+        "properties": {"title": {"type": "string"}, "goal": {"type": "string"},
+                       "topics": {"type": "array", "items": {
+                           "type": "object", "properties": {"title": {"type": "string"}, "summary": {"type": "string"}},
+                           "required": ["title", "summary"]}}},
+        "required": ["title", "goal", "topics"]}}},
+    "required": ["branches"],
+}
+
+EXPAND_SYSTEM = """Jesteś nauczycielem. W dziedzinie „{section}” uczeń chce zgłębić lekcję „{node}” ({summary}).
+Wcześniejsze lekcje na jego mapie: {before}.
+Podaj 3-5 węższych, bardziej zaawansowanych lekcji, które rozwijają ten temat, w kolejności nauki. Każda: title
+(2-8 słów, konkretny temat na jeden arkusz, wielka litera tylko na początku) i summary (jedno krótkie zdanie bez
+podmiotu). Tylko istniejące pojęcia, bez powtórzeń tematów z mapy."""
+
+TOPICS_SCHEMA = {
+    "type": "object",
+    "properties": {"topics": {"type": "array", "items": {
+        "type": "object", "properties": {"title": {"type": "string"}, "summary": {"type": "string"}},
+        "required": ["title", "summary"]}}},
+    "required": ["topics"],
+}
+
+SUGGEST_SYSTEM = """Uczeń ma sekcję nauki „{section}”{goals}. Zaproponuj 8 konkretnych tematów lekcji po polsku
+(każdy na jeden arkusz do nauki, 2-8 słów), od podstaw do bardziej zaawansowanych, różnorodnych. Tylko istniejące
+pojęcia. Wielka litera tylko na początku. summary: jedno krótkie zdanie bez podmiotu."""

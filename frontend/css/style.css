@@ -381,3 +381,80 @@ figure.pic figcaption span { color: var(--faint); }
   .order-item { padding: 12px 6px 12px 10px; }
   .mini { width: 34px; height: 34px; }
 }
+
+/* ---- section page: learning map ---- */
+.fold { width: 18px; height: 18px; margin: 0 -4px 0 -4px; border: 0; background: none; color: var(--faint); cursor: pointer; display: grid; place-items: center; border-radius: 5px; transition: transform .15s; }
+.fold svg { width: 14px; height: 14px; } .fold:hover { color: var(--text); }
+.sec.shut .fold { transform: rotate(-90deg); }
+.sec.active > .sec-head { background: var(--hover); }
+.ok-mark { color: #8fd9a8; font-weight: 700; font-size: .85em; }
+.ex-label { width: 100%; color: var(--faint); font-size: .8rem; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.primary-btn.sm, .ghost-btn.sm { padding: 6px 14px; font-size: .86rem; }
+.ghost-btn.bordered.on { color: #8fd9a8; border-color: #4f7d60; }
+
+.road-wrap { max-width: 820px; margin: 0 auto; padding: 8px 32px 96px; }
+.road-head { display: flex; align-items: center; gap: 16px; margin: 14px 0 16px; }
+.road-titles { flex: 1; min-width: 0; }
+.road-titles h1 { margin: 0; font-size: 1.75rem; font-weight: 650; letter-spacing: -.01em; }
+#road-sub { font-size: .9rem; margin-top: 2px; }
+.road-progress { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+.road-bar { flex: 1; height: 8px; border-radius: 999px; background: var(--card); overflow: hidden; }
+#road-fill { height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #6fbf8c, #8fd9a8); transition: width .4s ease; }
+#road-pct { color: var(--muted); font-size: .86rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 22px; }
+.tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 9px 14px; margin-bottom: -1px; color: var(--muted); cursor: pointer; font-weight: 550; }
+.tabs button:hover { color: var(--text); } .tabs button.on { color: var(--text); border-bottom-color: var(--text); }
+.road-tools { margin-top: 26px; text-align: center; }
+
+.goals-card textarea { font-size: 1rem; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg button { background: #252528; border: 1px solid var(--border); border-radius: 999px; padding: 7px 14px; color: var(--muted); cursor: pointer; font-size: .9rem; }
+.seg button:hover { color: var(--text); } .seg button.on { background: var(--text); color: var(--rail); border-color: var(--text); font-weight: 600; }
+
+.next-card { background: linear-gradient(135deg, #2c2f33, #29292d); border: 1px solid #3f4247; border-radius: 18px; padding: 18px 20px; margin-bottom: 26px; display: flex; flex-direction: column; gap: 6px; }
+.next-card.done { color: var(--soft); }
+.next-label { color: #8fd9a8; font-size: .76rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.next-title { font-size: 1.2rem; font-weight: 650; }
+.next-card .node-actions { margin-top: 8px; }
+
+.stage { margin-bottom: 26px; }
+.stage-head { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+.stage-num { width: 32px; height: 32px; border-radius: 10px; background: var(--card); border: 1px solid var(--border); display: grid; place-items: center; font-weight: 700; color: var(--soft); flex-shrink: 0; }
+.stage.complete .stage-num { background: #1f3427; border-color: #4f7d60; color: #8fd9a8; }
+.stage-titles { flex: 1; min-width: 0; }
+.stage-title { font-weight: 650; font-size: 1.08rem; }
+.stage-goal { color: var(--muted); font-size: .86rem; }
+.stage-count { color: var(--faint); font-size: .85rem; font-variant-numeric: tabular-nums; }
+
+.path { list-style: none; margin: 0; padding: 0 0 0 15px; }
+.path .path { padding-left: 4px; margin-top: 4px; }
+.node { position: relative; display: flex; gap: 12px; padding: 0 0 4px; }
+.node::before { content: ""; position: absolute; left: 13px; top: 30px; bottom: -2px; width: 2px; background: var(--border); }
+.node:last-child::before { display: none; }
+.node-mark { position: relative; z-index: 1; width: 28px; height: 28px; margin-top: 6px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: var(--bg); border: 2px solid #4a4a52; color: var(--muted); font-size: .78rem; font-weight: 700; }
+.node-mark svg { width: 15px; height: 15px; stroke-width: 2.6; }
+.node.learning .node-mark { border-color: #b9b9c2; color: var(--text); }
+.node.known .node-mark, .node.mastered .node-mark { background: #5f9f78; border-color: #5f9f78; color: #101010; }
+.node.known::before, .node.mastered::before { background: #4f7d60; }
+.node.next .node-mark { border-color: var(--text); color: var(--text); box-shadow: 0 0 0 4px rgba(237, 237, 240, .08); }
+.node-main { flex: 1; min-width: 0; }
+.node-row { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; background: none; border: 0; border-radius: 12px; padding: 8px 12px; cursor: pointer; }
+.node-row:hover, .node.open > .node-main > .node-row { background: var(--card); }
+.node-title { flex: 1; font-size: 1rem; line-height: 1.4; }
+.node.next > .node-main > .node-row .node-title { font-weight: 650; }
+.node.known > .node-main > .node-row .node-title, .node.mastered > .node-main > .node-row .node-title { color: var(--soft); }
+.node-tag { font-size: .76rem; color: var(--muted); background: var(--hover); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+.node-tag.known, .node-tag.mastered { color: #8fd9a8; background: #1f3427; }
+.node-sum { color: var(--muted); font-size: .92rem; line-height: 1.5; padding: 4px 12px 0; }
+.node-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px 8px; }
+.next-card .node-actions { padding: 0; }
+
+@media (max-width: 760px) {
+  .road-wrap { padding: 4px 16px 60px; }
+  .road-titles h1 { font-size: 1.4rem; }
+  .road-head { gap: 12px; margin-top: 6px; align-items: flex-start; }
+  #road-sub { font-size: .84rem; }
+  .node-tag { display: none; }
+  .node-row .node-title { font-size: .98rem; }
+  .path { padding-left: 4px; }
+}

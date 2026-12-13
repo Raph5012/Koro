@@ -7,8 +7,9 @@ from functools import wraps
 
 import eel
 
+from backend.db.session import session_scope
 from backend.providers import ollama
-from backend.services import quiz_service, section_service, sheet_service
+from backend.services import quiz_service, roadmap_service, section_service, sheet_service
 
 log = logging.getLogger(__name__)
 
@@ -44,11 +45,23 @@ def _quiz_emitter(topic_id: int):
     return emit
 
 
+def _road_emitter(section_id: int):
+    def emit(kind: str, data: dict) -> None:
+        try:
+            eel.roadmap_event(section_id, kind, data)()
+        except Exception:
+            pass
+    return emit
+
+
 def register() -> None:
     @eel.expose
     @_safe
     def topics_list():
-        return sheet_service.list_topics()
+        topics = sheet_service.list_topics()
+        with session_scope() as s:
+            m = roadmap_service.mastery(s)
+        return [{**t, "mastered": m.get(t["id"], {}).get("mastered", False)} for t in topics]
 
     @eel.expose
     @_safe
@@ -57,8 +70,10 @@ def register() -> None:
 
     @eel.expose
     @_safe
-    def topic_create(query, lang="pl", depth="normal", section_id=None):
+    def topic_create(query, lang="pl", depth="normal", section_id=None, node_id=None):
         topic = sheet_service.create_topic(query, lang, depth, section_id)
+        if node_id:
+            roadmap_service.link_topic(int(node_id), topic["id"])
         threading.Thread(target=sheet_service.generate, args=(topic["id"], _emitter(topic["id"])),
                          daemon=True, name=f"sheet-{topic['id']}").start()
         return topic
@@ -173,7 +188,8 @@ def register() -> None:
     @eel.expose
     @_safe
     def sections_list():
-        return section_service.list_sections()
+        prog = roadmap_service.all_progress()
+        return [{**x, "progress": prog.get(x["id"])} for x in section_service.list_sections()]
 
     @eel.expose
     @_safe
@@ -191,3 +207,52 @@ def register() -> None:
     def topic_move(topic_id, section_id=None):
         section_service.move_topic(int(topic_id), int(section_id) if section_id else None)
         return {"ok": True}
+
+    # ---------- learning map ----------
+    @eel.expose
+    @_safe
+    def roadmap_get(section_id):
+        return roadmap_service.get_roadmap(int(section_id))
+
+    @eel.expose
+    @_safe
+    def roadmap_generate(section_id, goals, level="zero"):
+        section_id = int(section_id)
+        threading.Thread(target=roadmap_service.generate, args=(section_id, list(goals or []), level,
+                                                                _road_emitter(section_id)), daemon=True).start()
+        return {"ok": True}
+
+    @eel.expose
+    @_safe
+    def roadmap_expand(node_id, section_id):
+        threading.Thread(target=roadmap_service.expand, args=(int(node_id), _road_emitter(int(section_id))),
+                         daemon=True).start()
+        return {"ok": True}
+
+    @eel.expose
+    @_safe
+    def roadmap_known(node_id, known=True):
+        roadmap_service.set_known(int(node_id), bool(known))
+        return {"ok": True}
+
+    @eel.expose
+    @_safe
+    def roadmap_learn(node_id, depth="normal", lang="pl"):
+        """Makes the lesson (sheet) for a node of the map and links them."""
+        query, section_id = roadmap_service.node_query(int(node_id))
+        topic = sheet_service.create_topic(query, lang, depth, section_id)
+        roadmap_service.link_topic(int(node_id), topic["id"])
+        threading.Thread(target=sheet_service.generate, args=(topic["id"], _emitter(topic["id"])),
+                         daemon=True, name=f"sheet-{topic['id']}").start()
+        return topic
+
+    @eel.expose
+    @_safe
+    def section_suggestions(section_id):
+        section_id = int(section_id)
+        out = roadmap_service.suggestions(section_id)
+        if not out["items"] and not out.get("from_map") and not out.get("busy"):
+            threading.Thread(target=roadmap_service.generate_suggestions,
+                             args=(section_id, _road_emitter(section_id)), daemon=True).start()
+            out["busy"] = True
+        return out

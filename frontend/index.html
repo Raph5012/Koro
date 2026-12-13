@@ -109,6 +109,18 @@
         <div id="quiz-body"></div>
       </section>
 
+      <!-- section: learning map and lessons -->
+      <section class="road-wrap" id="road" hidden>
+        <div class="road-head">
+          <span id="road-chip"></span>
+          <div class="road-titles"><h1 id="road-name"></h1><div class="muted" id="road-sub"></div></div>
+          <button class="icon-btn" id="road-edit" title="Zmień nazwę, ikonę lub kolor"><svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/></svg></button>
+        </div>
+        <div class="road-progress" id="road-progress" hidden><div class="road-bar"><div id="road-fill"></div></div><span id="road-pct"></span></div>
+        <div class="tabs" id="road-tabs"><button data-tab="map">Mapa nauki</button><button data-tab="lessons">Lekcje</button></div>
+        <div id="road-body"></div>
+      </section>
+
       <!-- tests overview -->
       <section class="tests-wrap" id="tests" hidden>
         <h1>Testy</h1>
@@ -157,10 +169,11 @@
 
   <div class="menu" id="menu" hidden></div>
   <div class="tip" id="tip" hidden></div>
-  <!-- Functions Python calls (Eel reads this line): eel.expose(sheet_event) eel.expose(quiz_event) -->
+  <!-- Functions Python calls (Eel reads this line): eel.expose(sheet_event) eel.expose(quiz_event) eel.expose(roadmap_event) -->
   <script src="js/icons.js"></script>
   <script src="js/render.js"></script>
   <script src="js/quiz.js"></script>
+  <script src="js/roadmap.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

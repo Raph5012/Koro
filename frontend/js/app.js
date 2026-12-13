@@ -35,17 +35,30 @@ function renderSidebar() {
     if (!sec && !topics.length) continue;
     if (q && !topics.length) continue;
     const g = document.createElement('div');
-    g.className = 'sec' + (shut.has(key) && !q ? ' shut' : '');
+    g.className = 'sec' + (shut.has(key) && !q ? ' shut' : '') + (sec && !$('road').hidden && Road.current() === key ? ' active' : '');
+    g.dataset.id = key;
     const head = document.createElement('div');
     head.className = 'sec-head';
+    const prog = sec?.progress;
+    const count = prog?.total ? `${prog.done}/${prog.total}` : (topics.length || '');
     head.innerHTML = (sec ? sectionChip(sec) : '<span class="chip ghost">' + iconSvg('book') + '</span>') +
-      `<span class="sec-name">${escapeHtml(sec ? sec.name : 'Bez sekcji')}</span><span class="sec-count">${topics.length || ''}</span>`;
-    head.onclick = () => {
+      `<span class="sec-name">${escapeHtml(sec ? sec.name : 'Bez sekcji')}</span><span class="sec-count" title="${prog?.total ? 'Tematy z mapy, które umiesz' : 'Lekcje'}">${count}</span>`;
+    const toggle = () => {
       const s2 = collapsed();
       s2.has(key) ? s2.delete(key) : s2.add(key);
       localStorage.setItem('collapsed', JSON.stringify([...s2]));
       g.classList.toggle('shut');
     };
+    head.onclick = () => {
+      if (!sec) return toggle();
+      if (g.classList.contains('shut')) toggle();
+      Road.open(sec.id);
+    };
+    const fold = document.createElement('button');
+    fold.className = 'fold'; fold.title = 'Zwiń / rozwiń';
+    fold.innerHTML = '<svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg>';
+    fold.onclick = e => { e.stopPropagation(); toggle(); };
+    head.prepend(fold);
     const tools = document.createElement('span');
     tools.className = 'sec-tools';
     const add = document.createElement('button');
@@ -84,6 +97,7 @@ function topicRow(t) {
   const name = document.createElement('span');
   name.className = 'name';
   name.textContent = t.title;
+  if (t.mastered) { const ok = document.createElement('span'); ok.className = 'ok-mark'; ok.title = 'Opanowane'; ok.textContent = '✓'; open.append(ok); }
   open.append(name);
   if (t.status === 'working' || t.status === 'error') {
     const st = document.createElement('span');
@@ -190,6 +204,7 @@ async function saveSection() {
   $('section-modal').hidden = true;
   await loadTopics();
   if (sectionDraft.after) sectionDraft.after(r);
+  if (!$('road').hidden && Road.current() === r.id) Road.open(r.id);
 }
 
 // the section a new lesson goes to (start screen)
@@ -200,12 +215,54 @@ function renderSectionPick() {
     `<span>${escapeHtml(sec ? sec.name : 'Bez sekcji')}</span><svg class="ic caret" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg>`;
 }
 
+async function refreshSuggestions(sectionId) {
+  if (sectionId !== undefined && sectionId !== state.pickSection) return;
+  const box = $('examples');
+  box.innerHTML = '';
+  const chip = (title, tip, run) => {
+    const b = document.createElement('button');
+    b.textContent = title; if (tip) b.title = tip;
+    b.onclick = run;
+    box.append(b);
+  };
+  if (!state.pickSection) {
+    for (const ex of EXAMPLES) chip(ex, '', () => fillTopic(ex));
+    return;
+  }
+  const sid = state.pickSection;
+  const res = await call('section_suggestions', sid);
+  if (sid !== state.pickSection) return;
+  box.innerHTML = '';
+  if (res.error) return;
+  if (res.items?.length) {
+    const label = document.createElement('div');
+    label.className = 'ex-label';
+    label.textContent = res.from_map ? 'Następne z Twojej mapy nauki' : 'Propozycje tematów';
+    box.append(label);
+    for (const it of res.items) chip(it.title, it.summary, () => fillTopic(it.title, it.node_id));
+  } else if (res.busy) {
+    box.innerHTML = '<span class="ex-label"><span class="spinner"></span> Szukam propozycji tematów</span>';
+  }
+}
+
+function fillTopic(text, nodeId) {
+  $('topic-input').value = text;
+  state.pickNode = nodeId ? { id: nodeId, text } : null;
+  autosize();
+  $('topic-input').focus();
+}
+
+function startedTopic(t) {
+  state.live[t.id] = { md: '', title: t.title, step: 1, status: 'Zaczynam', started: Date.now() };
+  loadTopics().then(() => openTopic(t.id));
+}
+
 function pickSectionMenu() {
   const items = state.sections.map(sec => ({ sec, label: sec.name, current: state.pickSection === sec.id,
-    run: () => { state.pickSection = sec.id; renderSectionPick(); } }));
-  items.push({ label: 'Bez sekcji', icon: 'book', current: !state.pickSection, run: () => { state.pickSection = null; renderSectionPick(); } });
+    run: () => { state.pickSection = sec.id; renderSectionPick(); refreshSuggestions(); } }));
+  items.push({ label: 'Bez sekcji', icon: 'book', current: !state.pickSection, run: () => { state.pickSection = null; renderSectionPick(); refreshSuggestions(); } });
   items.push({ sep: true });
-  items.push({ label: 'Nowa sekcja…', icon: 'star', run: () => openSectionModal(null, r => { state.pickSection = r.id; renderSectionPick(); }) });
+  items.push({ label: 'Nowa sekcja…', icon: 'star', run: () => openSectionModal(null, r => { state.pickSection = r.id; renderSectionPick(); refreshSuggestions(); }) });
   showMenu($('section-pick'), items);
 }
 
@@ -221,6 +278,7 @@ function showStart(sectionId) {
   closeDrawer();
   if (sectionId !== undefined) state.pickSection = sectionId;
   renderSectionPick();
+  refreshSuggestions();
   state.current = null;
   setRail('learn');
   Quiz.showSection('start');
@@ -277,14 +335,14 @@ async function createTopic() {
   const q = $('topic-input').value.trim();
   if (!q) return;
   $('topic-go').disabled = true;
-  const t = await call('topic_create', q, $('lang-select').value, $('depth-select').value, state.pickSection);
+  const node = state.pickNode && state.pickNode.text === q ? state.pickNode.id : null;
+  const t = await call('topic_create', q, $('lang-select').value, $('depth-select').value, state.pickSection, node);
   $('topic-go').disabled = false;
   if (t.error) return alert(t.error);
   $('topic-input').value = '';
+  state.pickNode = null;
   autosize();
-  state.live[t.id] = { md: '', title: t.title, step: 1, status: 'Zaczynam', started: Date.now() };
-  await loadTopics();
-  openTopic(t.id);
+  startedTopic(t);
 }
 
 // ---------- live events from Python ----------
@@ -575,7 +633,7 @@ window.ecBack = () => {             // called by the Android app's back button; 
   if (document.body.classList.contains('drawer')) { closeDrawer(); return true; }
   if (!$('quiz').hidden) { Quiz.close(); return true; }
   if (!$('tests').hidden) { setRail('learn'); state.current ? openTopic(state.current) : showStart(); return true; }
-  if (!$('sheet-wrap').hidden && window.innerWidth < 760) { document.body.classList.add('drawer'); return true; }
+  if ((!$('sheet-wrap').hidden || !$('road').hidden) && window.innerWidth < 760) { document.body.classList.add('drawer'); return true; }
   return false;
 };
 
@@ -644,6 +702,7 @@ function init() {
     if (!confirm('Usunąć sekcję? Lekcje z niej zostaną, w „Bez sekcji”.')) return;
     await call('section_delete', sectionDraft.id);
     $('section-modal').hidden = true;
+    if (!$('road').hidden && Road.current() === sectionDraft.id) showStart(null);
     loadTopics();
   };
   $('regen').onclick = async () => {
@@ -654,18 +713,14 @@ function init() {
     openTopic(id);
   };
   $('model-select').onchange = e => call('model_set', e.target.value);
-  for (const ex of EXAMPLES) {
-    const b = document.createElement('button');
-    b.textContent = ex;
-    b.onclick = () => { $('topic-input').value = ex; autosize(); $('topic-input').focus(); };
-    $('examples').append(b);
-  }
+  Road.init();
   loadTopics();
   loadModels();
   refreshStatus();
   setInterval(refreshStatus, 30000);
-  const last = +localStorage.getItem('lastTopic');      // come back to where you were
-  if (last) openTopic(last); else showStart();
+  const last = localStorage.getItem('lastTopic') || '';      // come back to where you were
+  if (last.startsWith('s')) loadTopics().then(() => sectionOf(+last.slice(1)) ? Road.open(+last.slice(1)) : showStart());
+  else if (+last) openTopic(+last); else showStart();
 }
 
 init();

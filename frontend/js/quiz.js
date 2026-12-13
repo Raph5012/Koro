@@ -10,7 +10,7 @@ const Quiz = (() => {
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
   function showSection(name) {
-    for (const id of ['start', 'sheet-wrap', 'quiz', 'tests']) $(id).hidden = id !== name;
+    for (const id of ['start', 'sheet-wrap', 'quiz', 'tests', 'road']) $(id).hidden = id !== name;
     $('scroll').scrollTop = 0;
   }
 

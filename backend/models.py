@@ -22,6 +22,26 @@ class Section(Base):
     icon: Mapped[str] = mapped_column(String(30), default="book")
     color: Mapped[str] = mapped_column(String(20), default="gray")
     position: Mapped[int] = mapped_column(Integer, default=0)
+    goals: Mapped[list] = mapped_column(JSON, default=list)          # what the learner wants to reach here
+    level: Mapped[str] = mapped_column(String(12), default="")       # zero | basics | advanced
+    suggestions: Mapped[list] = mapped_column(JSON, default=list)    # lesson ideas while there is no roadmap
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class RoadmapNode(Base):
+    """The section's learning map. parent_id NULL = a branch (a stage of the path); its children are lessons in
+    learning order; a lesson can be opened up into deeper sub-lessons. status "known" = the learner already
+    knows it; topic_id = the lesson (sheet) made from this node."""
+    __tablename__ = "roadmap_nodes"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    section_id: Mapped[int] = mapped_column(ForeignKey("sections.id", ondelete="CASCADE"), index=True)
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("roadmap_nodes.id", ondelete="CASCADE"), index=True,
+                                                  nullable=True)
+    title: Mapped[str] = mapped_column(String(200))
+    summary: Mapped[str] = mapped_column(Text, default="")
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(10), default="")
+    topic_id: Mapped[int | None] = mapped_column(ForeignKey("topics.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
