@@ -23,7 +23,7 @@ log = logging.getLogger(__name__)
 
 COOKIE = "la_auth"
 COOKIE_AGE = 365 * 24 * 3600
-APK_NAME = "LearningApp.apk"
+APK_NAME = "Branchwise.apk"
 APK = Path(__file__).resolve().parent.parent / "dist" / APK_NAME
 OPEN_PATHS = {"/login", "/favicon.ico", "/icon-192.png", "/icon-512.png", "/manifest.webmanifest", "/la-hello", "/get",
               "/" + APK_NAME}
@@ -114,7 +114,7 @@ def _gate() -> None:
     raise bottle.HTTPResponse(status=303, headers={"Location": "/login"})
 
 
-STYLE = """<meta name="viewport" content="width=device-width, initial-scale=1"><title>LearningApp</title>
+STYLE = """<meta name="viewport" content="width=device-width, initial-scale=1"><title>Branchwise</title>
 <link rel="icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/icon-192.png"><meta name="theme-color" content="#212121">
 <style>
  body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#212121;color:#ececec;
@@ -132,7 +132,7 @@ STYLE = """<meta name="viewport" content="width=device-width, initial-scale=1"><
 
 LOGIN_PAGE = """<!DOCTYPE html><html lang="pl"><head><meta charset="utf-8">""" + STYLE + """</head><body>
 <form class="box" method="post" action="/login">
-<img src="/icon-192.png" alt=""><h1>LearningApp</h1>
+<img src="/icon-192.png" alt=""><h1>Branchwise</h1>
 <p>Wpisz PIN widoczny na komputerze<br>(ikona telefonu na lewym pasku).</p>
 <input name="pin" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" autofocus required>
 {error}<button type="submit">Otwórz</button></form></body></html>"""
@@ -163,7 +163,7 @@ def _login_post():
 
 
 GET_PAGE = """<!DOCTYPE html><html lang="pl"><head><meta charset="utf-8">""" + STYLE + """</head><body><div class="box">
-<img src="/icon-192.png" alt=""><h1>LearningApp</h1>
+<img src="/icon-192.png" alt=""><h1>Branchwise</h1>
 {apk}
 <a class="btn alt" href="/index.html">Otwórz w przeglądarce</a>
 </div></body></html>"""
@@ -192,7 +192,7 @@ def _hello():
 def _manifest():
     bottle.response.content_type = "application/manifest+json"
     return json.dumps({
-        "name": "LearningApp", "short_name": "LearningApp", "start_url": "/index.html", "display": "standalone",
+        "name": "Branchwise", "short_name": "Branchwise", "start_url": "/index.html", "display": "standalone",
         "scope": "/", "id": "/index.html", "background_color": "#212121", "theme_color": "#212121",
         "icons": [{"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"},
                   {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png"}],

@@ -295,7 +295,7 @@ function showStart(sectionId) {
   $('regen').hidden = true;
   $('quiz-top').hidden = true;
   localStorage.removeItem('lastTopic');
-  $('top-title').textContent = 'LearningApp';
+  $('top-title').textContent = 'Branchwise';
   $('top-chip').innerHTML = '';
   document.querySelectorAll('.lessons li').forEach(li => li.classList.remove('active'));
   $('topic-input').focus();
@@ -437,7 +437,7 @@ setInterval(tickClock, 1000);
 function notifyDone(title) {
   if (document.hasFocus()) return;
   document.title = `✓ Gotowe: ${title || 'arkusz'}`;
-  window.addEventListener('focus', () => { document.title = 'LearningApp'; }, { once: true });
+  window.addEventListener('focus', () => { document.title = 'Branchwise'; }, { once: true });
 }
 
 function showError(text) {

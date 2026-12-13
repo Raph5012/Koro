@@ -123,10 +123,10 @@ public class MainActivity extends Activity {
     void showScreen(String kind, String last) {
         String body;
         if ("searching".equals(kind)) {
-            body = "<div class=spin></div><h1>Szukam komputera…</h1><p>Szukam LearningApp w tej sieci Wi-Fi.</p>";
+            body = "<div class=spin></div><h1>Szukam komputera…</h1><p>Szukam Branchwise w tej sieci Wi-Fi.</p>";
         } else {
             body = "<h1>Nie widzę komputera</h1>"
-                + "<p>Sprawdź, czy komputer jest włączony, LearningApp działa, a telefon jest w tej samej sieci Wi-Fi.</p>"
+                + "<p>Sprawdź, czy komputer jest włączony, Branchwise działa, a telefon jest w tej samej sieci Wi-Fi.</p>"
                 + "<button onclick='ECSetup.retry()'>Spróbuj ponownie</button>"
                 + "<p class=small>Albo wpisz adres widoczny w panelu Telefon na komputerze:</p>"
                 + "<input id=a inputmode=url placeholder='192.168.1.20' value='" + (last == null ? "" : esc(last.replace("http://", "").replace(":" + PORT, ""))) + "'>"

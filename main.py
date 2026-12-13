@@ -1,4 +1,4 @@
-"""LearningApp: study any topic from verified sources, then test yourself.
+"""Branchwise (LearningApp): study any topic from verified sources, then test yourself.
 
 python main.py               opens the app window
 python main.py --no-browser  server only (http://localhost:8790)"""
@@ -36,7 +36,8 @@ def _already_running(port: int) -> bool:
     import urllib.request
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/index.html", timeout=1) as r:
-            return b"LearningApp" in r.read(600)
+            head = r.read(600)
+            return b"Branchwise" in head or b"LearningApp" in head
     except Exception:
         return False
 
@@ -86,7 +87,7 @@ def main() -> None:
     eel.init(str(FRONTEND), allowed_extensions=[".html"])
     if "--no-browser" not in sys.argv:
         _open_window_when_ready(settings.app_port)
-    log.info("LearningApp on http://localhost:%s/", settings.app_port)
+    log.info("Branchwise on http://localhost:%s/", settings.app_port)
     options = dict(mode=None, port=settings.app_port, host="127.0.0.1", close_callback=lambda page, sockets: None)
     if settings.phone_access:
         # reachable from phones on the Wi-Fi (PIN-protected); the server stays up when the PC window closes
