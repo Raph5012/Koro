@@ -684,6 +684,29 @@ window.ecBack = () => {             // called by the Android app's back button; 
   return false;
 };
 
+// ---------- the phone app: way to connect, and working without the PC ----------
+function phoneShell() {
+  if (!window.KoroNative) return;
+  const nav = document.querySelector('.side-nav');
+  const b = document.createElement('button');
+  b.id = 'conn-nav';
+  b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8 15.5a5.5 5.5 0 0 1 8 0"/><circle cx="12" cy="19" r="1"/></svg>Połączenie';
+  b.onclick = () => KoroNative.modes();
+  nav.append(b);
+  if (!window.KORO_OFFLINE) return;
+  document.body.classList.add('offline');
+  let info = {};
+  try { info = JSON.parse(KoroNative.info()); } catch (e) { /* older app */ }
+  const chip = document.createElement('button');
+  chip.className = 'offline-chip';
+  chip.title = 'Bez komputera. Stuknij, żeby spróbować połączyć się z komputerem.';
+  chip.innerHTML = '<span class="dot"></span>Bez komputera';
+  chip.onclick = () => KoroNative.tryPc();
+  document.querySelector('.topbar')?.append(chip);
+  if (!info.lastSync || info.lastSync === 'jeszcze nie było')
+    setTimeout(() => alert('Telefon nie ma jeszcze kopii Twoich lekcji. Połącz się raz z komputerem w domu, a potem Koro zadziała też bez niego.'), 600);
+}
+
 // ---------- AI models: the local one, or a cloud one through the learner's own API key ----------
 async function showAi() {
   closeDrawer();
@@ -739,7 +762,11 @@ function renderAi(info) {
     }
     list.append(card);
   });
-  if (/:/.test(info.current) && info.providers.some(p => info.current.startsWith(p.id + ':'))) {
+  if (window.KORO_OFFLINE) {
+    $('ai-modal').querySelector('.ai-lead').textContent = 'Bez komputera Koro pisze lekcje i quizy Twoim kluczem API, oszczędnie: źródła z Wikipedii i jedno sprawdzenie faktów. Wszystko trafi na komputer przy następnym połączeniu.';
+    $('ai-modal').querySelector('.quiz-note').textContent = 'Klucze są zapisane tylko w tym telefonie, zaszyfrowane kluczem Androida.';
+  }
+  if (!window.KORO_OFFLINE && /:/.test(info.current) && info.providers.some(p => info.current.startsWith(p.id + ':'))) {
     const back = h('button', 'link-btn', 'Wróć do modelu lokalnego na tym komputerze');
     back.onclick = async () => { await call('model_set', ''); loadModels(); refreshStatus(); renderAi(await call('cloud_status')); };
     list.append(back);
@@ -780,6 +807,7 @@ function init() {
   $('phone-btn').onclick = showPhone;
   $('ai-btn').onclick = showAi;
   $('ai-nav').onclick = showAi;
+  phoneShell();
   $('ai-close').onclick = () => { $('ai-modal').hidden = true; };
   $('ai-modal').onclick = e => { if (e.target === $('ai-modal')) $('ai-modal').hidden = true; };
   $('phone-close').onclick = () => { $('phone-modal').hidden = true; };

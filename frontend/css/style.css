@@ -844,3 +844,9 @@ body.drawer #menu-btn svg { transform: none; }
 .ai-card.shake { animation: shake .4s; }
 .ai-list > .link-btn { align-self: flex-start; margin-top: 2px; }
 @media (max-width: 600px) { .ai-row > button { flex: 1; justify-content: center; text-align: center; } }
+
+/* phone app without the PC */
+.offline-chip { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; background: #0d0d0d; border: 1px solid #2a2a2a; color: #cfcfcf;
+  border-radius: 99px; padding: 7px 12px; font: inherit; font-size: .82rem; font-weight: 600; white-space: nowrap; cursor: pointer; animation: rise-in .5s var(--ease) both; }
+.offline-chip .dot { width: 8px; height: 8px; border-radius: 50%; background: #e0b252; box-shadow: 0 0 10px #e0b252; animation: breathe 2.4s ease-in-out infinite; }
+body.offline #model-select, body.offline #phone-btn { display: none; }

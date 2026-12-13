@@ -40,7 +40,7 @@ final class Discovery {
     }
 
     /** Scan the phone's local /24 network(s) on the app port; returns http://ip:port or null. */
-    static String scan() {
+    static String scan(long maxMs) {
         List<String> prefixes = new ArrayList<>();
         try {
             for (NetworkInterface nif : Collections.list(NetworkInterface.getNetworkInterfaces())) {
@@ -70,7 +70,7 @@ final class Discovery {
         }
         pool.shutdown();
         try {
-            long end = System.currentTimeMillis() + 15000;
+            long end = System.currentTimeMillis() + maxMs;
             while (!pool.isTerminated() && found.get() == null && System.currentTimeMillis() < end)
                 pool.awaitTermination(100, TimeUnit.MILLISECONDS);
         } catch (InterruptedException ignored) { }

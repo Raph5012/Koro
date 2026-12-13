@@ -27,29 +27,35 @@ import android.window.OnBackInvokedDispatcher;
 import org.json.JSONObject;
 
 /**
- * LearningApp for Android: a thin native shell around the app running on the user's PC.
- *
- * Everything the user sees is loaded live from the PC (http://PC:8790), so changes made on the PC show up here
- * at once, without updating this app. The shell adds what a browser tab can't: an app icon, full screen and
- * finding the PC on the Wi-Fi by itself.
+ * Koro for Android. Three ways to work:
+ *  - "lan": the app running on the PC, found on the home Wi-Fi (loaded live, always the PC's current version);
+ *  - "remote": the same, through Tailscale when away from home (the PC tells its Tailscale address at every sync);
+ *  - "api": without the PC. A copy of Koro's page is inside this app (assets/web) and works on the data copied
+ *    from the PC at the last sync, writing lessons with the learner's own API key. What is done there goes back
+ *    to the PC at the next sync.
+ * "auto" (the default) tries them in that order: Wi-Fi, then Tailscale, then without the PC.
  */
 public class MainActivity extends Activity {
     static final int PORT = 8790;
+    static final String OFFLINE_URL = "file:///android_asset/web/index.html";
 
     private WebView web;
     private FrameLayout root;
     private SharedPreferences prefs;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private String server;            // e.g. http://192.168.1.20:8790
-    private boolean showingApp;
+    private String server;                  // the PC we show, e.g. http://192.168.1.20:8790
+    private volatile boolean showingApp;    // the PC's page is open
+    private volatile boolean offline;       // the built-in page (no PC) is open
+    private volatile boolean busy;          // looking for the PC
+    private Store store;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences("la", MODE_PRIVATE);
+        store = new Store(this);
 
-        // The WebView sits in a frame padded by the system bars and keyboard (a WebView ignores its own padding).
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#000000"));
         web = new WebView(this);
@@ -62,106 +68,274 @@ public class MainActivity extends Activity {
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        s.setCacheMode(WebSettings.LOAD_NO_CACHE);           // always the PC's current version
-        s.setUserAgentString(s.getUserAgentString() + " LearningAppApp/1");
+        s.setAllowFileAccess(true);                         // the built-in page lives in the app's assets
+        s.setCacheMode(WebSettings.LOAD_NO_CACHE);          // always the PC's current version
+        s.setUserAgentString(s.getUserAgentString() + " LearningAppApp/2");
         CookieManager.getInstance().setAcceptCookie(true);  // keeps the PIN sign-in
 
         web.addJavascriptInterface(new Setup(), "ECSetup");
+        web.addJavascriptInterface(new Native(), "KoroNative");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri url = req.getUrl();
-                if (server != null && url.toString().startsWith(server)) return false;
-                if ("about".equals(url.getScheme())) return false;
+                String u = url.toString();
+                if (server != null && u.startsWith(server)) return false;
+                if (u.startsWith("file:///android_asset/") || "about".equals(url.getScheme())) return false;
                 try { startActivity(new Intent(Intent.ACTION_VIEW, url)); } catch (Exception ignored) { }
                 return true;        // sources and other links open in the phone's browser
             }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError error) {
-                if (req.isForMainFrame() && showingApp) connect(false);   // the PC went away: look for it again
+                if (req.isForMainFrame() && showingApp) start();      // the PC went away: try the next way
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                if (showingApp && server != null && url.startsWith(server + "/index.html")) syncInBackground(server);
             }
         });
 
         if (atLeast(33)) {
-            // Android 13+ (and always on 16+) delivers Back here instead of onBackPressed().
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                 OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
         }
 
-        connect(true);
+        if (!prefs.getBoolean("chosen", false)) showModes();
+        else start();
     }
 
-    /* ---------- finding the PC ---------- */
+    String mode() { return prefs.getString("mode", "auto"); }
 
-    /** Try the saved address first, then search the Wi-Fi for a PC running LearningApp. */
-    void connect(boolean trySaved) {
+    /* ---------- finding the PC, by mode ---------- */
+
+    void start() {
+        final String mode = mode();
+        if ("api".equals(mode)) { openOffline(); return; }
         showingApp = false;
+        offline = false;
+        busy = true;
         showScreen("searching", null);
-        final String saved = prefs.getString("server", null);
+        final String lan = prefs.getString("server", null), remote = prefs.getString("remote", null);
         new Thread(() -> {
             String found = null;
-            if (saved != null && Discovery.isLearningApp(saved, trySaved ? 2500 : 1500)) found = saved;
-            if (found == null) found = Discovery.scan();
+            if (!"remote".equals(mode) && lan != null && Discovery.isLearningApp(lan, 1800)) found = lan;
+            if (found == null && !"lan".equals(mode) && remote != null && Discovery.isLearningApp(remote, 3500)) found = remote;
+            if (found == null && !"remote".equals(mode)) found = Discovery.scan("auto".equals(mode) ? 7000 : 15000);
             final String result = found;
             main.post(() -> {
+                busy = false;
                 if (result != null) open(result);
-                else showScreen("notfound", saved);
+                else if ("auto".equals(mode)) openOffline();
+                else showScreen("notfound", lan);
             });
         }).start();
     }
 
     void open(String url) {
         server = url;
-        prefs.edit().putString("server", url).apply();
+        if (!url.equals(prefs.getString("remote", null))) prefs.edit().putString("server", url).apply();
         showingApp = true;
+        offline = false;
         web.loadUrl(url + "/index.html");
     }
 
-    /** Small built-in screens (searching / not found), styled like the app. */
+    void openOffline() {
+        server = null;
+        showingApp = false;
+        offline = true;
+        web.loadUrl(OFFLINE_URL);
+    }
+
+    /* ---------- sync: the phone's changes to the PC, then a fresh copy of everything ---------- */
+
+    void syncInBackground(String url) {
+        new Thread(() -> {
+            if (Sync.run(url, store)) {
+                SharedPreferences.Editor e = prefs.edit().putLong("lastSync", System.currentTimeMillis());
+                String ts = Sync.remoteOf(url);
+                if (ts != null) e.putString("remote", "http://" + ts + ":" + PORT);
+                e.apply();
+            }
+        }).start();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Without the PC in "auto": the PC may be back (home again, or Tailscale on). Then send the phone's work and
+        // switch to the PC's page.
+        if (offline && "auto".equals(mode()) && !busy) {
+            final String lan = prefs.getString("server", null), remote = prefs.getString("remote", null);
+            new Thread(() -> {
+                String found = null;
+                if (lan != null && Discovery.isLearningApp(lan, 1500)) found = lan;
+                else if (remote != null && Discovery.isLearningApp(remote, 2500)) found = remote;
+                if (found == null) return;
+                final String url = found;
+                if (Sync.run(url, store)) prefs.edit().putLong("lastSync", System.currentTimeMillis()).apply();
+                main.post(() -> { if (offline) open(url); });
+            }).start();
+        }
+    }
+
+    /* ---------- built-in screens: choosing the way to connect, searching, not found ---------- */
+
+    void showModes() {
+        String m = mode(), remote = prefs.getString("remote", "");
+        String ip = remote == null ? "" : remote.replace("http://", "").replace(":" + PORT, "");
+        String body = "<h1>Jak łączyć się z Koro?</h1>"
+            + card("auto", m, "Automatycznie", "Polecane. W domu przez Wi-Fi, poza domem przez Tailscale, a gdy komputera nie ma: z kluczem API.")
+            + card("lan", m, "W domu (Wi-Fi)", "Telefon i komputer w tej samej sieci Wi-Fi.")
+            + card("remote", m, "Zdalnie (Tailscale)", "Z każdego miejsca, gdy komputer jest włączony. Zainstaluj Tailscale na komputerze i telefonie i zaloguj się tym samym kontem.")
+            + card("api", m, "Bez komputera (klucz API)", "Koro działa w telefonie z Twoim kluczem DeepSeek, ChatGPT lub Claude. Zmiany trafią na komputer, gdy znów go zobaczy.")
+            + "<p class=small>Adres Tailscale komputera (sam się uzupełnia po pierwszym połączeniu w domu):</p>"
+            + "<input id=r inputmode=url placeholder='100.x.y.z' value='" + esc(ip) + "'>"
+            + "<p class=small>Ostatnia synchronizacja: " + esc(lastSync()) + "</p>";
+        page(body, "<script>function pick(m){ECSetup.chooseMode(m, document.getElementById('r').value)}</script>");
+    }
+
+    private String card(String id, String current, String title, String text) {
+        return "<button class='card" + (id.equals(current) && prefs.getBoolean("chosen", false) ? " on" : "") + "' onclick=\"pick('" + id + "')\">"
+            + "<b>" + title + "</b><span>" + text + "</span></button>";
+    }
+
+    String lastSync() {
+        long t = prefs.getLong("lastSync", 0);
+        if (t == 0) return "jeszcze nie było";
+        long min = (System.currentTimeMillis() - t) / 60000;
+        if (min < 1) return "przed chwilą";
+        if (min < 60) return min + " min temu";
+        if (min < 48 * 60) return (min / 60) + " godz. temu";
+        return (min / 1440) + " dni temu";
+    }
+
     void showScreen(String kind, String last) {
         String body;
+        String m = mode();
         if ("searching".equals(kind)) {
-            body = "<div class=spin></div><h1>Szukam komputera…</h1><p>Szukam Koro w tej sieci Wi-Fi.</p>";
+            String where = "remote".equals(m) ? "Łączę przez Tailscale…" : "auto".equals(m) ? "Szukam komputera w domu i przez Tailscale…" : "Szukam Koro w tej sieci Wi-Fi.";
+            body = "<div class=spin></div><h1>Szukam komputera…</h1><p>" + where + "</p>";
         } else {
+            boolean remote = "remote".equals(m);
             body = "<h1>Nie widzę komputera</h1>"
-                + "<p>Sprawdź, czy komputer jest włączony, Koro działa, a telefon jest w tej samej sieci Wi-Fi.</p>"
+                + (remote ? "<p>Sprawdź, czy komputer jest włączony, a Tailscale działa na komputerze i na telefonie.</p>"
+                          : "<p>Sprawdź, czy komputer jest włączony, Koro działa, a telefon jest w tej samej sieci Wi-Fi.</p>")
                 + "<button onclick='ECSetup.retry()'>Spróbuj ponownie</button>"
-                + "<p class=small>Albo wpisz adres widoczny w panelu Telefon na komputerze:</p>"
+                + "<button class=ghost onclick='ECSetup.offline()'>Otwórz bez komputera</button>"
+                + "<button class=ghost onclick='ECSetup.modes()'>Zmień sposób łączenia</button>"
+                + (remote ? "" : "<p class=small>Albo wpisz adres widoczny w panelu Telefon na komputerze:</p>"
                 + "<input id=a inputmode=url placeholder='192.168.1.20' value='" + (last == null ? "" : esc(last.replace("http://", "").replace(":" + PORT, ""))) + "'>"
-                + "<button class=ghost onclick='ECSetup.useAddress(document.getElementById(\"a\").value)'>Połącz</button>";
+                + "<button class=ghost onclick='ECSetup.useAddress(document.getElementById(\"a\").value)'>Połącz</button>");
         }
+        page(body, "");
+    }
+
+    void page(String body, String script) {
         String html = "<!DOCTYPE html><html><head><meta name=viewport content='width=device-width,initial-scale=1'><style>"
-            + "body{margin:0;min-height:100vh;display:grid;place-items:center;background:#000000;color:#ececee;font-family:system-ui,sans-serif;text-align:center}"
-            + "div.box{width:min(340px,86vw);display:flex;flex-direction:column;gap:14px}"
-            + "h1{font-size:1.35rem;margin:0}p{margin:0;color:#9a9a9a;line-height:1.45}.small{font-size:.9rem;margin-top:10px}"
-            + "button{font:inherit;font-weight:650;padding:12px;border:0;border-radius:14px;background:#ececec;color:#000000}"
-            + "button.ghost{background:#2a2a2a;color:#ececee;border:1px solid #353535}"
-            + "input{font:inherit;font-size:1.1rem;padding:12px;border-radius:14px;border:1px solid #353535;background:#2a2a2a;color:#ececee;text-align:center}"
-            + ".spin{width:34px;height:34px;margin:0 auto;border:3px solid #353535;border-top-color:#ececec;border-radius:50%;animation:s .8s linear infinite}"
-            + "@keyframes s{to{transform:rotate(360deg)}}</style></head><body><div class=box>" + body + "</div></body></html>";
+            + "body{margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#fff;font-family:system-ui,sans-serif;text-align:center}"
+            + "div.box{width:min(380px,90vw);display:flex;flex-direction:column;gap:12px;padding:24px 0}"
+            + "h1{font-size:1.4rem;margin:0 0 6px}p{margin:0;color:#9a9a9a;line-height:1.45}.small{font-size:.88rem;margin-top:8px}"
+            + "button{font:inherit;font-weight:650;padding:13px;border:0;border-radius:14px;background:#fff;color:#000}"
+            + "button.ghost{background:#111;color:#fff;border:1px solid #2a2a2a}"
+            + "button.card{display:flex;flex-direction:column;gap:4px;text-align:left;background:#0b0b0b;color:#fff;border:1px solid #242424;padding:15px 16px;animation:in .45s both}"
+            + "button.card:nth-of-type(2){animation-delay:.06s}button.card:nth-of-type(3){animation-delay:.12s}button.card:nth-of-type(4){animation-delay:.18s}"
+            + "button.card b{font-size:1.05rem}button.card span{color:#9a9a9a;font-weight:400;font-size:.9rem;line-height:1.4}"
+            + "button.card.on{border-color:#fff;box-shadow:0 0 22px rgba(255,255,255,.15)}button.card:active{transform:scale(.98)}"
+            + "input{font:inherit;font-size:1.05rem;padding:12px;border-radius:14px;border:1px solid #2a2a2a;background:#111;color:#fff;text-align:center}"
+            + ".spin{width:34px;height:34px;margin:0 auto;border:3px solid #2a2a2a;border-top-color:#fff;border-radius:50%;animation:s .8s linear infinite}"
+            + "@keyframes s{to{transform:rotate(360deg)}}@keyframes in{from{opacity:0;transform:translateY(10px)}}"
+            + "</style></head><body><div class=box>" + body + "</div>" + script + "</body></html>";
+        showingApp = false;
+        offline = false;
         web.loadDataWithBaseURL("about:blank", html, "text/html", "utf-8", null);
     }
 
-    private static String esc(String s) { return s.replace("&", "&amp;").replace("'", "&#39;").replace("<", "&lt;"); }
+    private static String esc(String s) { return s == null ? "" : s.replace("&", "&amp;").replace("'", "&#39;").replace("<", "&lt;"); }
 
     /** Buttons on the built-in screens. */
     class Setup {
         @JavascriptInterface
-        public void retry() { main.post(() -> connect(true)); }
+        public void retry() { main.post(MainActivity.this::start); }
+
+        @JavascriptInterface
+        public void offline() { main.post(MainActivity.this::openOffline); }
+
+        @JavascriptInterface
+        public void modes() { main.post(MainActivity.this::showModes); }
+
+        @JavascriptInterface
+        public void chooseMode(String m, String remoteTyped) {
+            SharedPreferences.Editor e = prefs.edit().putString("mode", m).putBoolean("chosen", true);
+            String r = remoteTyped == null ? "" : remoteTyped.trim();
+            if (!r.isEmpty()) e.putString("remote", normalize(r));
+            e.apply();
+            main.post(MainActivity.this::start);
+        }
 
         @JavascriptInterface
         public void useAddress(String typed) {
             String a = typed == null ? "" : typed.trim();
             if (a.isEmpty()) return;
-            if (!a.startsWith("http")) a = "http://" + a;
-            if (!a.matches("^https?://[^/]+:\\d+.*")) a = a.replaceAll("/+$", "") + ":" + PORT;
-            final String url = a.replaceAll("/+$", "");
+            final String url = normalize(a);
             new Thread(() -> {
                 boolean ok = Discovery.isLearningApp(url, 3000);
                 main.post(() -> { if (ok) open(url); else showScreen("notfound", url); });
             }).start();
+        }
+    }
+
+    static String normalize(String a) {
+        if (!a.startsWith("http")) a = "http://" + a;
+        if (!a.matches("^https?://[^/]+:\\d+.*")) a = a.replaceAll("/+$", "") + ":" + PORT;
+        return a.replaceAll("/+$", "");
+    }
+
+    /** What the page can ask of the phone. Files, keys and HTTP only for the built-in page (never a page from the
+     *  network); the way-to-connect screen for both. */
+    class Native {
+        private boolean mine() { return offline; }
+
+        @JavascriptInterface
+        public String info() {
+            try {
+                return new JSONObject().put("mode", mode()).put("offline", offline).put("lastSync", lastSync())
+                    .put("pc", server == null ? "" : server).toString();
+            } catch (Exception e) { return "{}"; }
+        }
+
+        @JavascriptInterface
+        public void modes() { main.post(MainActivity.this::showModes); }
+
+        @JavascriptInterface
+        public void tryPc() { main.post(MainActivity.this::start); }
+
+        @JavascriptInterface
+        public String load(String name) { return mine() ? store.read(name) : null; }
+
+        @JavascriptInterface
+        public void save(String name, String text) { if (mine()) store.write(name, text); }
+
+        @JavascriptInterface
+        public String keyGet(String provider) { return mine() ? store.key(provider) : ""; }
+
+        @JavascriptInterface
+        public void keySet(String provider, String key) { if (mine()) store.setKey(provider, key); }
+
+        @JavascriptInterface
+        public void http(String id, String method, String url, String headers, String body, boolean stream) {
+            if (!mine() || !url.startsWith("https://")) { deliver(id, 0, "blocked"); return; }
+            new Thread(() -> {
+                Net.Result r = Net.request(method, url, headers, body, stream ? line -> main.post(() ->
+                    web.evaluateJavascript("window.KoroHttp&&KoroHttp.line(" + json(id) + "," + json(line) + ")", null)) : null);
+                deliver(id, r.status, r.body);
+            }).start();
+        }
+
+        private void deliver(String id, int status, String body) {
+            main.post(() -> web.evaluateJavascript("window.KoroHttp&&KoroHttp.done(" + json(id) + "," + status + "," + json(body) + ")", null));
         }
     }
 
@@ -187,8 +361,7 @@ public class MainActivity extends Activity {
     public void onBackPressed() { handleBack(); }
 
     private void handleBack() {
-        if (showingApp) {
-            // Let the page close a drawer or panel first; if nothing was open, leave the app in the background.
+        if (showingApp || offline) {
             web.evaluateJavascript("(window.ecBack && window.ecBack()) ? 'handled' : ''", r -> {
                 if (r == null || !r.contains("handled")) moveTaskToBack(true);
             });

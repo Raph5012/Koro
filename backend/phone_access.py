@@ -8,6 +8,7 @@ scripts/build_android.py) is a thin shell that loads this page live, so it is al
 import hashlib
 import hmac
 import json
+import threading
 import logging
 import secrets
 import socket
@@ -20,6 +21,7 @@ import bottle
 from config import data_dir
 
 log = logging.getLogger(__name__)
+bottle.BaseRequest.MEMFILE_MAX = 32 * 1024 * 1024     # the phone sends whole lessons back when it syncs
 
 COOKIE = "la_auth"
 COOKIE_AGE = 365 * 24 * 3600
@@ -72,6 +74,19 @@ def lan_ip() -> str | None:
         s.close()
 
 
+def tailscale_ip() -> str | None:
+    """This PC's Tailscale address (100.64.0.0/10), if Tailscale runs here: the phone uses it away from home."""
+    try:
+        addrs = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
+    except OSError:
+        return None
+    for *_, sa in addrs:
+        a, b = (int(x) for x in sa[0].split(".")[:2])
+        if a == 100 and 64 <= b <= 127:
+            return sa[0]
+    return None
+
+
 def info(port: int) -> dict:
     data = _load()
     ip = lan_ip()
@@ -83,7 +98,9 @@ def info(port: int) -> dict:
             qr = segno.make(url + "get", error="m").svg_inline(omitsize=True, border=2, dark="#171717", light="#ffffff")
         except Exception as exc:          # the QR code is a convenience; the address is enough
             log.info("QR code unavailable: %s", exc)
-    return {"url": url, "pin": data["pin"], "qr": qr, "apk": APK.exists()}
+    ts = tailscale_ip()
+    return {"url": url, "pin": data["pin"], "qr": qr, "apk": APK.exists(),
+            "remote": f"http://{ts}:{port}/" if ts else None}
 
 
 # ---------- request gate ----------
@@ -186,7 +203,45 @@ def _apk():
 
 def _hello():
     bottle.response.content_type = "application/json"
-    return json.dumps({"app": "learning-app"})
+    return json.dumps({"app": "learning-app", "remote": tailscale_ip()})
+
+
+def _export():
+    from backend import phone_sync
+    bottle.response.content_type = "application/json"
+    return json.dumps(phone_sync.export(), ensure_ascii=False)
+
+
+_import_lock = threading.Lock()
+
+
+def _import():
+    """The phone's work done without the PC. An operation the PC has already applied is skipped, so nothing is
+    added twice when the phone sends again (say the answer to its first try got lost). The ids given to the
+    phone's new things are kept per phone, for operations that refer to them later."""
+    from backend import phone_sync
+    body = bottle.request.json or {}
+    ops = [o for o in (body.get("ops") or []) if isinstance(o, dict)]
+    device = str(body.get("device") or (ops[0].get("dev") if ops else "") or "phone")[:40]
+    bottle.response.content_type = "application/json"
+    state_file = data_dir() / "phone_sync_state.json"
+    with _import_lock:
+        try:
+            state = json.loads(state_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            state = {}
+        seen = state.setdefault("seen", [])
+        known = set(seen)
+        marks = [hashlib.sha1(json.dumps(o, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:20] for o in ops]
+        fresh = [o for o, m in zip(ops, marks) if m not in known]
+        ids = state.setdefault("ids", {}).setdefault(device, {})
+        result = phone_sync.apply(fresh, ids)
+        for kind, new in result["ids"].items():
+            ids.setdefault(kind, {}).update(new)
+        result["skipped"] = len(ops) - len(fresh)
+        state["seen"] = (seen + [m for m in marks if m not in known])[-5000:]
+        state_file.write_text(json.dumps(state), encoding="utf-8")
+    return json.dumps(result)
 
 
 def _manifest():
@@ -207,6 +262,8 @@ def make_app() -> bottle.Bottle:
     app.route("/login", "POST", _login_post)
     app.route("/manifest.webmanifest", "GET", _manifest)
     app.route("/la-hello", "GET", _hello)
+    app.route("/la-export", "GET", _export)          # behind the PIN gate, like the app itself
+    app.route("/la-import", "POST", _import)
     app.route("/get", "GET", _get_page)
     app.route("/" + APK_NAME, "GET", _apk)
     return app
