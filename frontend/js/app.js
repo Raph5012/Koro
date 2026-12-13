@@ -795,7 +795,24 @@ function startQuiz() {
   Quiz.open(state.current, state.sheet.sources);
 }
 
+// When Koro on the PC restarts (an update), an open window loses its connection and would just stop answering:
+// wait for the PC to be back and reload, so the window keeps working.
+function reconnectOnRestart() {
+  if (window.KORO_OFFLINE) return;
+  const hook = () => {
+    const ws = eel._websocket;
+    if (!ws) return setTimeout(hook, 500);
+    ws.addEventListener('close', () => {
+      const retry = () => fetch('/index.html', { cache: 'no-store' }).then(r => r.ok ? location.reload() : setTimeout(retry, 1500))
+        .catch(() => setTimeout(retry, 1500));
+      setTimeout(retry, 1200);
+    });
+  };
+  hook();
+}
+
 function init() {
+  reconnectOnRestart();
   document.querySelectorAll('.rail-btn[data-view], .side-nav button').forEach(b => b.onclick = () => {
     setRail(b.dataset.view);
     closeDrawer();

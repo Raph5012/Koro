@@ -78,6 +78,28 @@ def _focus(hwnd: int) -> None:
             pass
 
 
+WINDOW_ZOOM = 0.9      # the whole page at 90%, the same size as English Coach
+
+
+def _set_page_zoom(profile, zoom: float) -> None:
+    """The window's default page zoom, stored in its own browser profile (read when the window opens)."""
+    import json
+    import math
+    prefs = profile / "Default" / "Preferences"
+    try:
+        data = json.loads(prefs.read_text(encoding="utf-8")) if prefs.exists() else {}
+        level = math.log(zoom) / math.log(1.2)
+        hosts = data.setdefault("partition", {}).setdefault("per_host_zoom_levels", {}).setdefault("x", {})
+        if hosts.get("localhost", {}).get("zoom_level") == level:
+            return
+        stamp = str(int((time.time() + 11644473600) * 1_000_000))       # browser time: microseconds since 1601
+        hosts["localhost"] = {"last_modified": stamp, "zoom_level": level}
+        prefs.parent.mkdir(parents=True, exist_ok=True)
+        prefs.write_text(json.dumps(data), encoding="utf-8")
+    except (OSError, ValueError, AttributeError):
+        pass
+
+
 def open_window(port: int) -> None:
     """Focus the LearningApp window if it is open, otherwise open it (in its own Edge profile)."""
     hwnd = _find_window()
@@ -93,6 +115,7 @@ def open_window(port: int) -> None:
         return
     profile = data_dir() / "browser-profile"
     profile.mkdir(parents=True, exist_ok=True)
+    _set_page_zoom(profile, WINDOW_ZOOM)
     subprocess.Popen([browser, f"--app={url}", f"--user-data-dir={profile}", "--window-size=1320,860",
                       "--no-first-run", "--no-default-browser-check", "--disable-features=Translate"],
                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))

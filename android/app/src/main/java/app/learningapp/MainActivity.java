@@ -70,7 +70,9 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(true);                         // the built-in page lives in the app's assets
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);          // always the PC's current version
-        s.setUserAgentString(s.getUserAgentString() + " LearningAppApp/2");
+        s.setUserAgentString(s.getUserAgentString() + " LearningAppApp/3");
+        s.setUseWideViewPort(true);                         // honour the page's 90% scale, like Chrome
+        s.setLoadWithOverviewMode(false);
         CookieManager.getInstance().setAcceptCookie(true);  // keeps the PIN sign-in
 
         web.addJavascriptInterface(new Setup(), "ECSetup");
