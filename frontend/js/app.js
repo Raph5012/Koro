@@ -844,6 +844,13 @@ function init() {
   // settings: inline source numbers are hidden unless switched on
   const cites = () => document.body.classList.toggle('hide-cites', localStorage.getItem('showCites') !== '1');
   cites();
+  const size = () => {
+    const v = localStorage.getItem('readSize') || '1';
+    document.documentElement.style.setProperty('--rs', v);
+    document.querySelectorAll('#set-size button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  };
+  size();
+  document.querySelectorAll('#set-size button').forEach(b => b.onclick = () => { localStorage.setItem('readSize', b.dataset.v); size(); });
   const openSettings = () => { $('set-cites').checked = localStorage.getItem('showCites') === '1'; closeDrawer?.(); $('settings-modal').hidden = false; };
   $('settings-btn').onclick = openSettings; $('settings-nav').onclick = openSettings;
   $('set-cites').onchange = e => { localStorage.setItem('showCites', e.target.checked ? '1' : '0'); cites(); };

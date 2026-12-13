@@ -924,3 +924,17 @@ body.offline .set-model { display: none; }
   .sidebar { overflow-x: hidden; }
   html, body { overflow-x: hidden; }
 }
+
+/* reading size: one calm scale for lesson text, adjustable in Settings (--rs) */
+:root { --rs: 1; }
+.sheet { font-size: calc(18.5px * var(--rs)); line-height: 1.7; }
+.sheet h1 { font-size: 1.75em; } .sheet h2 { font-size: 1.3em; } .sheet h3 { font-size: 1.1em; }
+.sheet p, .sheet li { max-width: 68ch; }
+@media (max-width: 760px) {
+  .sheet { font-size: calc(16.5px * var(--rs)); line-height: 1.66; }
+  .sheet h1 { font-size: 1.6em; } .sheet h2 { font-size: 1.25em; }
+}
+.seg { display: inline-flex; background: #111; border: 1px solid #2a2a2a; border-radius: 10px; padding: 3px; gap: 2px; flex-shrink: 0; }
+.seg button { background: none; border: 0; color: var(--muted); border-radius: 7px; padding: 6px 10px; cursor: pointer; font: inherit; line-height: 1; }
+.seg button.on { background: #fff; color: #000; }
+.seg button:nth-child(1) { font-size: .8rem; } .seg button:nth-child(2) { font-size: .95rem; } .seg button:nth-child(3) { font-size: 1.12rem; }
