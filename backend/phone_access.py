@@ -74,17 +74,42 @@ def lan_ip() -> str | None:
         s.close()
 
 
-def tailscale_ip() -> str | None:
-    """This PC's Tailscale address (100.64.0.0/10), if Tailscale runs here: the phone uses it away from home."""
+_ts_cache: list = [0.0, None]
+
+
+def _is_tailscale(ip: str) -> bool:
     try:
-        addrs = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
+        a, b = (int(x) for x in ip.split(".")[:2])
+    except ValueError:
+        return False
+    return a == 100 and 64 <= b <= 127
+
+
+def tailscale_ip() -> str | None:
+    """This PC's Tailscale address (100.64.0.0/10), if Tailscale runs here: the phone uses it away from home.
+    Looked up in the PC's addresses, else asked of Tailscale itself; remembered for a minute."""
+    if time.time() - _ts_cache[0] < 60:
+        return _ts_cache[1]
+    found = None
+    try:
+        for *_, sa in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            if _is_tailscale(sa[0]):
+                found = sa[0]
+                break
     except OSError:
-        return None
-    for *_, sa in addrs:
-        a, b = (int(x) for x in sa[0].split(".")[:2])
-        if a == 100 and 64 <= b <= 127:
-            return sa[0]
-    return None
+        pass
+    if not found:
+        import shutil
+        import subprocess
+        exe = shutil.which("tailscale") or r"C:\Program Files\Tailscale\tailscale.exe"
+        try:
+            out = subprocess.run([exe, "ip", "-4"], capture_output=True, text=True, timeout=3,
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+            found = next((x.strip() for x in out.split() if _is_tailscale(x.strip())), None)
+        except (OSError, subprocess.SubprocessError):
+            found = None
+    _ts_cache[:] = [time.time(), found]
+    return found
 
 
 def info(port: int) -> dict:
