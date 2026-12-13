@@ -1,0 +1,32 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "app.learningapp"
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "app.learningapp"
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName "1.0"
+        buildConfigField "boolean", "DEBUG_WEBVIEW", (project.findProperty("debugWebView") ?: "false")
+    }
+
+    buildFeatures { buildConfig true }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Signed with this PC's debug key, so every new APK installs over the old one.
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

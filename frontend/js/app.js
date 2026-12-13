@@ -50,6 +50,7 @@ async function loadTopics() {
 
 // ---------- screens ----------
 function showStart() {
+  closeDrawer();
   state.current = null;
   setRail('learn');
   Quiz.showSection('start');
@@ -76,6 +77,7 @@ function resetSheetView() {
 }
 
 async function openTopic(id) {
+  closeDrawer();
   state.current = id;
   state.sheet = null;
   localStorage.setItem('lastTopic', id);
@@ -388,7 +390,36 @@ async function refreshStatus() {
 
 // ---------- views (icon rail) ----------
 function setRail(view) {
-  document.querySelectorAll('.rail-btn[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+  document.querySelectorAll('.rail-btn[data-view], .side-nav button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+}
+
+// ---------- phone: drawer on small screens, Android back button, QR panel on the PC ----------
+function closeDrawer() { document.body.classList.remove('drawer'); }
+
+window.ecBack = () => {             // called by the Android app's back button; true = handled here
+  if (!$('phone-modal').hidden) { $('phone-modal').hidden = true; return true; }
+  if (document.body.classList.contains('drawer')) { closeDrawer(); return true; }
+  if (!$('quiz').hidden) { Quiz.close(); return true; }
+  if (!$('tests').hidden) { setRail('learn'); state.current ? openTopic(state.current) : showStart(); return true; }
+  if (!$('sheet-wrap').hidden && window.innerWidth < 760) { document.body.classList.add('drawer'); return true; }
+  return false;
+};
+
+async function showPhone() {
+  $('phone-modal').hidden = false;
+  fillPhone(await call('phone_info'));
+}
+
+function fillPhone(info) {
+  if (info.error || !info.enabled) {
+    $('phone-qr').innerHTML = '';
+    $('phone-url').textContent = info.error || 'Dostęp z telefonu jest wyłączony (APP_PHONE_ACCESS=0).';
+    $('phone-pin').textContent = '';
+    return;
+  }
+  $('phone-qr').innerHTML = info.qr || '';
+  $('phone-url').textContent = info.url ? info.url + 'get' : 'Brak sieci Wi-Fi';
+  $('phone-pin').textContent = info.pin;
 }
 
 function startQuiz() {
@@ -397,11 +428,22 @@ function startQuiz() {
 }
 
 function init() {
-  document.querySelectorAll('.rail-btn[data-view]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.rail-btn[data-view], .side-nav button').forEach(b => b.onclick = () => {
     setRail(b.dataset.view);
+    closeDrawer();
     if (b.dataset.view === 'tests') Quiz.overview();
     else if (state.current) openTopic(state.current); else showStart();
   });
+  $('menu-btn').onclick = () => document.body.classList.toggle('drawer');
+  $('scrim').onclick = closeDrawer;
+  $('phone-btn').onclick = showPhone;
+  $('phone-close').onclick = () => { $('phone-modal').hidden = true; };
+  $('phone-modal').onclick = e => { if (e.target === $('phone-modal')) $('phone-modal').hidden = true; };
+  $('phone-newpin').onclick = async () => {
+    if (!confirm('Nowy PIN wyloguje wszystkie telefony. Kontynuować?')) return;
+    fillPhone(await call('phone_new_pin'));
+  };
+  if (/LearningAppApp|Android|iPhone/i.test(navigator.userAgent)) $('phone-btn').hidden = true;
   $('quiz-start').onclick = startQuiz;
   $('quiz-top').onclick = startQuiz;
   $('quiz-back').onclick = () => Quiz.close();

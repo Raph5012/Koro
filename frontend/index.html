@@ -4,7 +4,9 @@
   <meta charset="utf-8">
   <title>LearningApp</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#171717">
+  <meta name="theme-color" content="#212121">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icon-192.png">
   <link rel="icon" href="/favicon.ico">
   <link rel="stylesheet" href="vendor/katex/katex.min.css">
   <link rel="stylesheet" href="css/style.css">
@@ -20,6 +22,7 @@
     <button class="rail-btn active" data-view="learn" title="Nauka"><svg viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13z"/></svg><span>Nauka</span></button>
     <button class="rail-btn" data-view="tests" title="Testy i wyniki"><svg viewBox="0 0 24 24"><path d="M9 11l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg><span>Testy</span></button>
     <button class="rail-btn soon" title="Fiszki i powtórki (etap 3)" disabled><svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="13" rx="2.5"/><path d="M8 4h10.5A2.5 2.5 0 0 1 21 6.5V17"/></svg><span>Fiszki</span></button>
+    <button class="rail-btn" id="phone-btn" title="Telefon: otwórz LearningApp na telefonie"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.5h2"/></svg><span>Telefon</span></button>
     <div class="rail-status">
       <span class="dot" id="dot-ai" title="Model"></span>
       <span class="dot" id="dot-db" title="Baza danych"></span>
@@ -27,6 +30,10 @@
   </nav>
 
   <aside class="sidebar">
+    <div class="side-nav">
+      <button data-view="learn"><svg viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13z"/></svg>Nauka</button>
+      <button data-view="tests"><svg viewBox="0 0 24 24"><path d="M9 11l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg>Testy</button>
+    </div>
     <button class="new-btn" id="new-topic"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nowy temat</button>
     <div class="side-title">Tematy</div>
     <ul id="topic-list"></ul>
@@ -34,10 +41,11 @@
 
   <main>
     <header class="topbar">
+      <button class="icon-btn" id="menu-btn" title="Tematy"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <span class="top-title" id="top-title">LearningApp</span>
       <span class="spacer"></span>
-      <button class="ghost-btn" id="quiz-top" hidden title="Quiz z tego arkusza (Ctrl+Q)"><svg viewBox="0 0 24 24"><path d="M9 11l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg>Sprawdź się</button>
-      <button class="ghost-btn" id="regen" hidden title="Napisz arkusz od nowa (świeże źródła)"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg>Odśwież</button>
+      <button class="ghost-btn" id="quiz-top" hidden title="Quiz z tego arkusza (Ctrl+Q)"><svg viewBox="0 0 24 24"><path d="M9 11l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg><span class="lbl">Sprawdź się</span></button>
+      <button class="ghost-btn" id="regen" hidden title="Napisz arkusz od nowa (świeże źródła)"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg><span class="lbl">Odśwież</span></button>
       <select id="model-select" title="Model"></select>
     </header>
 
@@ -102,6 +110,25 @@
       </section>
     </div>
   </main>
+
+  <div class="scrim" id="scrim"></div>
+
+  <div class="modal-bg" id="phone-modal" hidden>
+    <div class="modal">
+      <button class="icon-btn modal-x" id="phone-close" title="Zamknij"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <h2>LearningApp na telefonie</h2>
+      <p class="muted">Telefon musi być w tej samej sieci Wi-Fi. Zeskanuj kod aparatem, pobierz aplikację na Androida i zainstaluj ją raz. Zawsze pokazuje aktualną wersję z tego komputera, więc nie trzeba jej aktualizować.</p>
+      <div class="qr" id="phone-qr"></div>
+      <div class="phone-rows">
+        <div><span class="muted">Adres</span><b id="phone-url"></b></div>
+        <div><span class="muted">PIN</span><b id="phone-pin" class="pin"></b></div>
+      </div>
+      <div class="quiz-actions">
+        <button class="ghost-btn bordered" id="phone-newpin" title="Wszystkie telefony będą musiały zalogować się ponownie">Nowy PIN</button>
+      </div>
+      <p class="quiz-note">Komputer musi być włączony, a LearningApp uruchomiona. Po zamknięciu okna serwer działa dalej, żeby telefon miał dostęp.</p>
+    </div>
+  </div>
 
   <div class="tip" id="tip" hidden></div>
   <!-- Functions Python calls (Eel reads this line): eel.expose(sheet_event) eel.expose(quiz_event) -->

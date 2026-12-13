@@ -27,6 +27,7 @@ class Settings:
     ollama_model: str
     ollama_timeout: int
     app_port: int
+    phone_access: bool
 
 
 def ipv4_loopback(url: str) -> str:
@@ -58,4 +59,5 @@ def get_settings() -> Settings:
         ollama_model=os.getenv("OLLAMA_MODEL", ""),
         ollama_timeout=int(os.getenv("OLLAMA_TIMEOUT", "300")),
         app_port=int(os.getenv("APP_PORT", "8790")),
+        phone_access=os.getenv("APP_PHONE_ACCESS", "1").lower() not in ("0", "false", "no", "off"),
     )

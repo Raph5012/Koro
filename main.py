@@ -87,8 +87,13 @@ def main() -> None:
     if "--no-browser" not in sys.argv:
         _open_window_when_ready(settings.app_port)
     log.info("LearningApp on http://localhost:%s/", settings.app_port)
-    eel.start("index.html", mode=None, port=settings.app_port, host="127.0.0.1",
-              close_callback=lambda page, sockets: None)
+    options = dict(mode=None, port=settings.app_port, host="127.0.0.1", close_callback=lambda page, sockets: None)
+    if settings.phone_access:
+        # reachable from phones on the Wi-Fi (PIN-protected); the server stays up when the PC window closes
+        from backend import phone_access
+        options.update(host="0.0.0.0", app=phone_access.make_app())
+        log.info("Phone access on: http://%s:%s/", phone_access.lan_ip(), settings.app_port)
+    eel.start("index.html", **options)
 
 
 if __name__ == "__main__":

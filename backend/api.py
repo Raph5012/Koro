@@ -140,3 +140,31 @@ def register() -> None:
     @_safe
     def quiz_stats():
         return quiz_service.stats()
+
+    # ---------- phone ----------
+    @eel.expose
+    @_safe
+    def phone_info():
+        """Address, PIN and QR code for the phone on the same Wi-Fi."""
+        from config import get_settings
+        from backend import phone_access
+        settings = get_settings()
+        if not settings.phone_access:
+            return {"enabled": False}
+        return {"enabled": True, **phone_access.info(settings.app_port)}
+
+    @eel.expose
+    @_safe
+    def phone_new_pin():
+        from backend import phone_access
+        phone_access.new_pin()
+        return phone_info()
+
+    @eel.expose
+    @_safe
+    def quit_app():
+        """Stops the server (it keeps running after the window closes, so the phone still works)."""
+        import os
+        log.info("Shut down from the app")
+        threading.Timer(0.5, lambda: os._exit(0)).start()
+        return {"ok": True}

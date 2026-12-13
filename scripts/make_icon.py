@@ -17,4 +17,11 @@ d.line((150, 108, 186, 108), fill=ink, width=10)
 d.line((150, 138, 180, 138), fill=ink, width=10)
 img.save(out / "favicon.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 img.resize((192, 192)).save(out / "icon-192.png")
+img.resize((512, 512), Image.LANCZOS).save(out / "icon-512.png")
+# Android launcher icons (an opaque square: the launcher applies its own mask)
+full = Image.new("RGBA", (S, S), (236, 236, 236, 255))
+full.alpha_composite(img)
+res = out.parent / "android" / "app" / "src" / "main" / "res"
+for folder, size in {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}.items():
+    full.resize((size, size), Image.LANCZOS).save(res / f"mipmap-{folder}" / "ic_launcher.png")
 print("ok")

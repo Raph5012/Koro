@@ -7,3 +7,4 @@ requests>=2.31
 ddgs>=9.0
 pywin32>=306; sys_platform == 'win32'
 pytest>=8.0
+segno>=1.6

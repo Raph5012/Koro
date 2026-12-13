@@ -173,6 +173,26 @@ const Quiz = (() => {
         const r = li.getBoundingClientRect();
         list.insertBefore(dragging, e.clientY < r.top + r.height / 2 ? li : li.nextElementSibling);
       });
+      // touch screens have no HTML5 drag and drop: drag by the grip with a finger
+      grip.addEventListener('pointerdown', e => {
+        if (q.checked || e.pointerType === 'mouse') return;
+        e.preventDefault();
+        try { grip.setPointerCapture(e.pointerId); } catch { /* not an active pointer */ }
+        li.classList.add('dragging');
+        const move = ev => {
+          const over = [...list.children].find(o => o !== li && (() => {
+            const r = o.getBoundingClientRect();
+            return ev.clientY > r.top && ev.clientY < r.bottom;
+          })());
+          if (!over) return;
+          const r = over.getBoundingClientRect();
+          list.insertBefore(li, ev.clientY < r.top + r.height / 2 ? over : over.nextElementSibling);
+        };
+        const up = () => { li.classList.remove('dragging'); grip.removeEventListener('pointermove', move); sync(); };
+        grip.addEventListener('pointermove', move);
+        grip.addEventListener('pointerup', up, { once: true });
+        grip.addEventListener('pointercancel', up, { once: true });
+      });
       list.append(li);
     }
     sync();

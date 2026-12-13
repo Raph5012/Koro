@@ -139,6 +139,8 @@ def extract_claims(markdown: str) -> list[dict]:
             if in_table_body and len(CITE.sub("", stripped).strip("| ")) > 8:
                 claims.append({"line": i, "text": stripped, "table": True})
             continue
+        if re.match(r"^!\[[^\]]*\]\([^)]*\)\s*$", stripped):
+            continue                                       # a picture line: its caption is not a claim
         body = re.sub(r"^(>\s*)*(💡\s*)?(\d+[.)]\s+|[-*+]\s+)?", "", stripped)
         for sent in _sentences(body):
             plain = MATH.sub("", CITE.sub("", sent))        # formulas are not claims: their digits are not facts
