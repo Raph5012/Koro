@@ -69,6 +69,14 @@ public class MainActivity extends Activity {
         root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
         applyInsets();
+        // Android's start screen stays on top until the page under it has drawn, then fades out: no black blink
+        if (atLeast(31)) {
+            getSplashScreen().setOnExitAnimationListener(view -> {
+                splash = view;
+                main.postDelayed(this::dropSplash, 3000);           // never longer than this
+                if (firstPage) dropSplash();
+            });
+        }
 
         if (BuildConfig.DEBUG_WEBVIEW) WebView.setWebContentsDebuggingEnabled(true);   // test builds only
         WebSettings s = web.getSettings();
@@ -101,6 +109,9 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void onPageCommitVisible(WebView view, String url) { main.postDelayed(() -> { firstPage = true; dropSplash(); }, 300); }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
                 if (showingApp && server != null && url.startsWith(server + "/index.html")) syncInBackground(server);
             }
@@ -115,6 +126,17 @@ public class MainActivity extends Activity {
         else start();
     }
 
+    private volatile boolean firstPage = false;
+    private long attempts = 0;
+    private android.window.SplashScreenView splash;
+
+    void dropSplash() {
+        if (splash == null) return;
+        final android.window.SplashScreenView v = splash;
+        splash = null;
+        v.animate().alpha(0f).setDuration(250).withEndAction(v::remove).start();
+    }
+
     String mode() { return prefs.getString("mode", "auto"); }
 
     /* ---------- finding the PC, by mode ---------- */
@@ -125,7 +147,10 @@ public class MainActivity extends Activity {
         showingApp = false;
         offline = false;
         busy = true;
-        showScreen("searching", null);
+        // a quick find goes straight to the app; the "searching" page only shows when it takes a moment
+        final long attempt = ++attempts;
+        main.postDelayed(() -> { if (busy && !showingApp && !offline && attempt == attempts) showScreen("searching", null); },
+            firstPage ? 0 : 900);
         final String lan = prefs.getString("server", null), remote = prefs.getString("remote", null);
         new Thread(() -> {
             String found = null;
@@ -225,7 +250,7 @@ public class MainActivity extends Activity {
         String m = mode();
         if ("searching".equals(kind)) {
             String where = "remote".equals(m) ? "Łączę przez Tailscale…" : "auto".equals(m) ? "Szukam komputera w domu i przez Tailscale…" : "Szukam Koro w tej sieci Wi-Fi.";
-            body = "<div class=spin></div><h1>Szukam komputera…</h1><p>" + where + "</p>";
+            body = "<div class=lg><span class=gl></span><svg viewBox='0 0 48 48'><rect width='48' height='48' rx='14' fill='#fff'/><g fill='none' stroke='#000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><rect x='11' y='13' width='11' height='22' rx='3'/><rect x='26' y='13' width='11' height='22' rx='3'/><path d='M14.5 20h4M14.5 25h4M29.5 20h4M29.5 25h4'/></g></svg></div><h1>Koro</h1><div class=bar><i></i></div><p>" + where + "</p>";
         } else {
             boolean remote = "remote".equals(m);
             body = "<h1>Nie widzę komputera</h1>"
@@ -253,6 +278,10 @@ public class MainActivity extends Activity {
             + "button.card b{font-size:1.05rem}button.card span{color:#9a9a9a;font-weight:400;font-size:.9rem;line-height:1.4}"
             + "button.card.on{border-color:#fff;box-shadow:0 0 22px rgba(255,255,255,.15)}button.card:active{transform:scale(.98)}"
             + "input{font:inherit;font-size:1.05rem;padding:12px;border-radius:14px;border:1px solid #2a2a2a;background:#111;color:#fff;text-align:center}"
+            + ".lg{position:relative;width:96px;height:96px;margin:0 auto 6px;display:grid;place-items:center}.lg svg{width:96px;height:96px;position:relative;animation:pop .8s cubic-bezier(.34,1.56,.64,1) both,br 2.4s ease-in-out .8s infinite;will-change:transform}"
+            + ".gl{position:absolute;width:180px;height:180px;left:-42px;top:-42px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.16),transparent 65%);animation:gw 2.4s ease-in-out .8s infinite;will-change:transform,opacity}"
+            + ".bar{width:120px;height:3px;margin:2px auto 8px;border-radius:3px;background:#1c1c1c;overflow:hidden}.bar i{display:block;width:40%;height:100%;border-radius:3px;background:#fff;animation:run 1.1s cubic-bezier(.45,0,.55,1) infinite;will-change:transform}"
+            + "@keyframes pop{from{transform:scale(.92)}}@keyframes br{50%{transform:scale(1.05)}}@keyframes gw{50%{transform:scale(1.25);opacity:.55}}@keyframes run{from{transform:translateX(-100%)}to{transform:translateX(250%)}}"
             + ".spin{width:34px;height:34px;margin:0 auto;border:3px solid #2a2a2a;border-top-color:#fff;border-radius:50%;animation:s .8s linear infinite}"
             + "@keyframes s{to{transform:rotate(360deg)}}@keyframes in{from{opacity:0;transform:translateY(10px)}}"
             + "</style></head><body><div class=box>" + body + "</div>" + script + "</body></html>";

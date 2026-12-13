@@ -5,7 +5,16 @@
 
 const Render = (() => {
   marked.setOptions({ gfm: true, breaks: false });
-  mermaid.initialize({
+  // Mermaid is 5.7 MB: loaded only when a lesson really has a diagram, so the app starts without a freeze
+  let mermaidReady = null;
+  const loadMermaid = () => mermaidReady ||= new Promise((ok, fail) => {
+    const sc = document.createElement('script');
+    sc.src = 'vendor/mermaid.min.js';
+    sc.onload = () => { initMermaid(); ok(); };
+    sc.onerror = () => { mermaidReady = null; fail(new Error('mermaid')); };
+    document.head.append(sc);
+  });
+  const initMermaid = () => mermaid.initialize({
     startOnLoad: false, theme: 'base', securityLevel: 'strict', htmlLabels: false,
     flowchart: { htmlLabels: false, curve: 'basis', padding: 14 }, fontFamily: 'Segoe UI Variable Text, Segoe UI, sans-serif',
     themeVariables: {
@@ -167,6 +176,7 @@ const Render = (() => {
   async function tryDraw(code) {
     const id = `mmd-${Date.now()}-${seq++}`;
     try {
+      await loadMermaid();
       await mermaid.parse(code);
       const { svg } = await mermaid.render(id, code);
       return svg;

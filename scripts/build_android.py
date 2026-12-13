@@ -37,9 +37,9 @@ def build_web() -> None:
         "window.KORO_PROMPTS = " + json.dumps(data, ensure_ascii=False) + ";\n"
         "window.KORO_STOP = " + json.dumps(sorted(web._STOP), ensure_ascii=False) + ";\n", encoding="utf-8")
     index = (ASSETS / "index.html").read_text(encoding="utf-8")
-    tag = '<script src="/eel.js"></script>'
+    tag = '<script src="/eel.js" defer></script>'
     assert tag in index, "index.html no longer loads /eel.js: update build_web()"
-    index = index.replace(tag, '<script src="js/offline-data.js"></script>\n  <script src="js/offline.js"></script>')
+    index = index.replace(tag, '<script src="js/offline-data.js" defer></script>\n  <script src="js/offline.js" defer></script>')
     (ASSETS / "index.html").write_text(index, encoding="utf-8")
     # this PC's Tailscale address, so a phone that never met the PC at home still finds it from anywhere
     from backend.phone_access import tailscale_ip

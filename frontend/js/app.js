@@ -23,8 +23,10 @@ const collapsed = () => new Set(JSON.parse(localStorage.getItem('collapsed') || 
 async function loadTopics() {
   const [list, secs] = await Promise.all([call('topics_list'), call('sections_list')]);
   if (list.error) return;
+  const fresh = !state.loaded; state.loaded = true;
   state.topics = list;
   if (!secs.error) state.sections = secs;
+  if (fresh && !$('start').hidden && !state.pickSection) refreshSuggestions();
   renderSidebar();
   updateTopChip();
   renderSectionPick();
@@ -234,7 +236,8 @@ async function refreshSuggestions(sectionId) {
     box.append(b);
   };
   if (!state.pickSection) {
-    for (const ex of EXAMPLES) chip(ex, '', () => fillTopic(ex));
+    const have = new Set((state.topics || []).map(t => t.title.toLowerCase()));
+    for (const ex of EXAMPLES.filter(e => !have.has(e.toLowerCase()))) chip(ex, '', () => fillTopic(ex));
     stagger(box);
     return;
   }
@@ -535,14 +538,14 @@ function showVerification(sheet) {
     s.append(label);
     return s;
   };
-  const head = document.createElement('span');
-  head.innerHTML = `<b>Sprawdzono ${st.claims || 0} twierdzeń</b> w ${st.sources || 0} źródłach`;
-  bar.append(head, item('vb-ok', `${st.ok || 0} potwierdzone`));
+  // one calm line: how much of the lesson is confirmed, the rest on demand
+  const head = item('vb-ok', '');
+  head.innerHTML += `<b>${st.ok || 0} z ${st.claims || 0}</b>&nbsp;twierdzeń potwierdzonych w ${st.sources || 0} źródłach`;
+  head.title = `Stan na ${st.as_of || ''}`;
+  bar.append(head);
   if (st.fixed) bar.append(item('vb-fixed', `${st.fixed} poprawione`));
   if (st.unsure) bar.append(item('vb-unsure', `${st.unsure} niepewne`));
-  const asOf = document.createElement('span');
-  asOf.textContent = `stan na ${st.as_of || ''}`;
-  bar.append(asOf);
+  const gap = document.createElement('span'); gap.className = 'spacer'; bar.append(gap);
   if (st.unsure || st.fixed) {
     const toggle = document.createElement('button');
     const sync = () => {
@@ -904,8 +907,19 @@ function init() {
   refreshStatus();
   setInterval(refreshStatus, 30000);
   const last = localStorage.getItem('lastTopic') || '';      // come back to where you were
-  if (last.startsWith('s')) loadTopics().then(() => sectionOf(+last.slice(1)) ? Road.open(+last.slice(1)) : showStart());
-  else if (+last) openTopic(+last); else showStart();
+  const first = last.startsWith('s') ? loadTopics().then(() => sectionOf(+last.slice(1)) ? Road.open(+last.slice(1)) : showStart())
+    : +last ? openTopic(+last) : Promise.resolve(showStart());
+  hideSplash(first);
+}
+
+// the start screen stays until the first view is ready (at least a short moment, so it never just flickers)
+function hideSplash(ready) {
+  const sp = $('splash');
+  if (!sp) return;
+  const shown = performance.now();
+  const go = () => setTimeout(() => { sp.classList.add('done'); setTimeout(() => sp.remove(), 600); },
+    Math.max(0, 650 - (performance.now() - shown)));
+  Promise.race([Promise.resolve(ready).catch(() => {}), new Promise(r => setTimeout(r, 6000))]).then(() => requestAnimationFrame(go));
 }
 
 init();

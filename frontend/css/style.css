@@ -890,3 +890,28 @@ body.hide-cites sup.cite, body.hide-cites .card sup.cite { display: none; }
 .set-row input:checked + .switch { background: #fff; }
 .set-row input:checked + .switch::after { transform: translateX(18px); background: #000; }
 .set-row input:focus-visible + .switch { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* calmer top bar: one clear action, the rest as icons */
+.topbar #quiz-top { background: #eee !important; color: #000; border-radius: 999px; padding: 7px 14px; font-weight: 600; white-space: nowrap; }
+.topbar #quiz-top:hover { background: #fff !important; color: #000; }
+.topbar #quiz-top svg { stroke: #000; }
+#regen { padding: 8px; }
+.verify-bar { gap: 6px 14px; }
+.verify-bar .spacer { flex: 1; }
+.verify-bar b { margin-left: 2px; }
+.set-model select { max-width: 52%; background: #111; color: var(--text); border: 1px solid #2a2a2a; border-radius: 10px; padding: 8px 10px; font: inherit; font-size: .88rem; }
+.modal .set-row + .set-row { border-top: 1px solid #1c1c1c; }
+body.offline .set-model { display: none; }
+@media (max-width: 760px) {
+  .topbar #quiz-top .lbl { display: none; }
+  .topbar #quiz-top { padding: 8px; }
+  #model-select { display: block; }
+}
+
+/* the Koro mark in the rail */
+.logo { background: none !important; box-shadow: none; padding: 0; }
+.logo .koro-mark { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 14px rgba(255,255,255,.12)); }
+@media (max-width: 760px) {
+  .topbar #quiz-top { background: none !important; color: #fff; padding: 8px; }
+  .topbar #quiz-top svg { stroke: #fff; width: 21px; height: 21px; }
+}

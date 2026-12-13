@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Koro mark for Android's start screen: white rounded square with an open book, centred in the 108dp icon area -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="36" android:translateY="36" android:scaleX=".75" android:scaleY=".75">
+        <path android:fillColor="#FFFFFF" android:pathData="M14,0h20a14,14 0 0 1 14,14v20a14,14 0 0 1 -14,14h-20a14,14 0 0 1 -14,-14v-20a14,14 0 0 1 14,-14z"/>
+        <path android:strokeColor="#000000" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M14,13h4a3,3 0 0 1 3,3v16a3,3 0 0 1 -3,3h-4a3,3 0 0 1 -3,-3v-16a3,3 0 0 1 3,-3z M29,13h4a3,3 0 0 1 3,3v16a3,3 0 0 1 -3,3h-4a3,3 0 0 1 -3,-3v-16a3,3 0 0 1 3,-3z M14.5,20h4 M14.5,25h4 M29.5,20h4 M29.5,25h4"/>
+    </group>
+</vector>
