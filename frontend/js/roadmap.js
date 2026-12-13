@@ -51,14 +51,19 @@ const Road = (() => {
   function renderMap() {
     const d = r.data;
     const box = body();
-    box.innerHTML = '';
     box.classList.remove('stagger');
-    if (d.busy || r.status) {
-      const c = h('div', 'quiz-card muted');
-      c.append(h('span', 'spinner'), h('span', '', (r.status || 'Układam mapę nauki') + ' (ok. 30-60 s)'));
-      box.append(c);
+    if (d.busy || r.status) {               // the map is being made: grow a tree meanwhile
+      const status = r.status || 'Układam etapy i lekcje';
+      if (!box.querySelector('.tree-box')) {
+        const sec = sectionOf(r.section);
+        r.tree = Tree.mount(box, { seed: 'map' + r.section, color: sec ? COLORS[sec.color] : '#fff',
+          title: 'Układam Twoją mapę nauki', text: status });
+      }
+      r.tree.text(status + ' · ok. 30-60 s');
+      r.tree.stage(/Sprawdzam/.test(status) ? 2 : /Układam/.test(status) ? 3 : 1);
       return;
     }
+    box.innerHTML = '';
     if (!d.branches.length || r.editGoals) return box.append(goalsForm(d));
     const bar = h('div', 'road-tools');
     const change = h('button', 'link-btn', 'Zmień cele i ułóż mapę od nowa');

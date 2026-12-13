@@ -627,3 +627,105 @@ sup.cite a:hover { background: #fff; color: #000; transform: scale(1.15); }
 }
 .progress { overflow: hidden; }
 @media (max-width: 760px) { .side-nav button, .side-nav button.active { background: none !important; } .side-nav button { color: #6a6a6a; transition: color .2s, transform .2s; } .side-nav button.active { color: #fff; } .side-nav button:active { transform: scale(.94); } }
+
+/* ================= no scrollbars, larger and calmer proportions, burger, growing tree ================= */
+* { scrollbar-width: none; }
+::-webkit-scrollbar { width: 0 !important; height: 0 !important; display: none; }
+html, body { overscroll-behavior: none; }
+body { font-size: 16.5px; }
+
+.rail { width: 68px; padding-top: max(16px, env(safe-area-inset-top)); }
+.logo { width: 38px; height: 38px; font-size: .86rem; border-radius: 12px; }
+.rail-btn { width: 46px; height: 46px; }
+.rail-btn svg { width: 24px; height: 24px; stroke-width: 1.7; }
+.rail-btn::before { left: -11px; height: 26px; }
+.sidebar { width: 300px; padding: 14px 12px; }
+.search input { font-size: .98rem; padding: 10px 0; }
+.search svg { width: 18px; height: 18px; }
+.square-btn { width: 42px; height: 42px; border-radius: 12px; } .square-btn svg { width: 20px; height: 20px; }
+.side-head { font-size: .78rem; padding: 14px 6px 6px 10px; }
+.sec-head { padding: 9px 8px 9px 8px; gap: 11px; }
+.sec-name { font-size: 1.02rem; }
+.chip { width: 30px; height: 30px; border-radius: 9px; } .chip svg { width: 18px; height: 18px; }
+.chip.sm { width: 24px; height: 24px; } .chip.sm svg { width: 15px; height: 15px; }
+.topic-open { padding: 9px 36px 9px 12px; } .topic-open .name { font-size: .98rem; }
+.mini-btn { width: 30px; height: 30px; } .mini-btn svg { width: 18px; height: 18px; }
+.topic-more { width: 30px; height: 30px; } .topic-more svg { width: 18px; height: 18px; }
+.fold { width: 22px; height: 22px; } .fold svg { width: 16px; height: 16px; }
+.topbar { height: 62px; padding: 0 22px; }
+.top-title { font-size: 1.08rem; font-weight: 650; }
+.top-chip { font-size: 1rem; }
+.icon-btn { width: 42px; height: 42px; } .icon-btn svg { width: 22px; height: 22px; }
+.ghost-btn { font-size: .95rem; } .ghost-btn svg { width: 19px; height: 19px; }
+.menu-item { font-size: 1rem; padding: 9px 12px; }
+.start h1 { font-size: 2.3rem; letter-spacing: -.02em; }
+.start > p { font-size: 1.02rem; }
+.composer textarea { font-size: 1.1rem; }
+.examples button { font-size: .95rem; padding: 8px 16px; }
+.primary-btn { font-size: 1rem; padding: 10px 22px; }
+
+/* burger: three lines that fold into a cross */
+.burger { position: relative; width: 22px; height: 16px; display: block; }
+.burger i { position: absolute; left: 0; height: 2px; border-radius: 2px; background: #fff; transition: transform .4s var(--spring), opacity .25s, width .3s var(--ease); }
+.burger i:nth-child(1) { top: 0; width: 22px; } .burger i:nth-child(2) { top: 7px; width: 15px; } .burger i:nth-child(3) { top: 14px; width: 22px; }
+#menu-btn:hover .burger i:nth-child(2) { width: 22px; }
+body.drawer .burger i:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+body.drawer .burger i:nth-child(2) { opacity: 0; transform: translateX(-8px); }
+body.drawer .burger i:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+body.drawer #menu-btn svg { transform: none; }
+
+/* the growing tree */
+.tree-box { --leaf: #fff; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0 24px; animation: page-in .5s var(--ease) both; }
+.tree-svg { width: min(440px, 100%); height: auto; overflow: visible; }
+.tree-svg .br { fill: none; stroke: #fff; stroke-linecap: round; stroke-width: var(--w); stroke-dasharray: 1; stroke-dashoffset: 1;
+  transition: stroke-dashoffset 1.2s var(--ease) calc(var(--o) * 9ms); }
+.tree-svg .d0 { stroke-opacity: 1; } .tree-svg .d1 { stroke-opacity: .95; } .tree-svg .d2 { stroke-opacity: .85; }
+.tree-svg .d3 { stroke-opacity: .75; } .tree-svg .d4 { stroke-opacity: .65; } .tree-svg .d5, .tree-svg .d6 { stroke-opacity: .55; }
+.tree-box.s1 :is(.d0, .d1), .tree-box.s2 :is(.d0, .d1, .d2, .d3), .tree-box:is(.s3, .s4) .br { stroke-dashoffset: 0; }
+.tree-svg .ground { fill: none; stroke: #333; stroke-width: 1.5; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1.2s var(--ease); }
+.tree-box:not(.s0) .ground { stroke-dashoffset: 0; }
+.tree-svg .leaf { fill: var(--leaf); opacity: 0; transform: scale(0); transform-box: fill-box; transform-origin: center;
+  transition: transform .7s var(--spring) calc(var(--o) * 30ms + .6s), opacity .5s calc(var(--o) * 30ms + .6s); filter: drop-shadow(0 0 4px var(--leaf)); }
+.tree-box:is(.s3, .s4) .leaf { opacity: .95; transform: scale(1); }
+.tree-box.s4 .leaf { animation: twinkle 1.8s ease-in-out infinite; animation-delay: calc(var(--o) * 80ms); }
+@keyframes twinkle { 50% { opacity: .3; } }
+.tree-svg .sway { transform-origin: 150px 228px; animation: sway 7s ease-in-out infinite; }
+@keyframes sway { 0%, 100% { transform: rotate(-.8deg); } 50% { transform: rotate(.8deg); } }
+.tree-svg .glow { opacity: 0; transition: opacity 1.6s; } .tree-box.s3 .glow { opacity: .55; } .tree-box.s4 .glow { opacity: 1; animation: breathe 3s ease-in-out infinite; }
+.tree-svg .mote { fill: var(--leaf); opacity: 0; animation: mote var(--t) linear infinite; animation-delay: calc(var(--o) * -.8s); }
+.tree-box:is(.s0, .s1) .mote { display: none; }
+@keyframes mote { 0% { transform: translate(var(--x), 0); opacity: 0; } 15% { opacity: .7; } 100% { transform: translate(calc(var(--x) + 24px), -230px); opacity: 0; } }
+.tree-title { font-size: 1.35rem; font-weight: 650; text-align: center; letter-spacing: -.01em; margin-top: 4px; }
+.tree-text { font-size: .98rem; text-align: center; background: linear-gradient(100deg, #6a6a6a 0%, #fff 40%, #6a6a6a 80%); background-size: 250% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 2.4s linear infinite; }
+.tree-text.swap { animation: shimmer 2.4s linear infinite, rise-in .4s var(--ease); }
+
+/* phones: safe areas, larger touch targets, nothing wider than the screen */
+@media (max-width: 760px) {
+  html, body { max-width: 100vw; overflow-x: hidden; }
+  body { font-size: 16.5px; padding-bottom: env(safe-area-inset-bottom); }
+  main, .scroll { min-width: 0; max-width: 100vw; }
+  .topbar { height: 58px; padding: env(safe-area-inset-top) 10px 0 6px; gap: 2px; }
+  .top-title { font-size: 1.05rem; }
+  #menu-btn { width: 46px; height: 46px; margin-left: 0; }
+  .icon-btn, .ghost-btn { min-width: 44px; min-height: 44px; justify-content: center; }
+  .ghost-btn svg { width: 22px; height: 22px; }
+  .sidebar { width: min(330px, 88vw); padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); }
+  .side-nav button { font-size: 1rem; padding: 12px; }
+  .topic-open { padding: 12px 40px 12px 12px; } .topic-open .name { font-size: 1.02rem; }
+  .sec-head { padding: 11px 8px; } .sec-name { font-size: 1.05rem; }
+  .start h1 { font-size: 1.75rem; }
+  .composer { border-radius: 22px; }
+  .composer-row { flex-wrap: wrap; row-gap: 4px; }
+  .pick-btn { max-width: 150px; }
+  .examples button { font-size: .92rem; }
+  .sheet { font-size: 17.5px; }
+  .table-wrap, .diagram, .katex-display { max-width: 100%; }
+  .tree-title { font-size: 1.2rem; }
+  .tree-svg { width: 100%; }
+  .modal { padding: 20px 18px calc(20px + env(safe-area-inset-bottom)); }
+  .icon-grid { grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .menu { max-width: calc(100vw - 16px); }
+  .node-row { padding: 10px 10px; } .node-title { font-size: 1.02rem; }
+  .road-titles h1 { font-size: 1.5rem; }
+}

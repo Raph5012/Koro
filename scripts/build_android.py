@@ -1,4 +1,4 @@
-"""Build the LearningApp Android app and put it where the PC serves it (http://PC:8790/Branchwise.apk).
+"""Build the LearningApp Android app and put it where the PC serves it (http://PC:8790/Koro.apk).
 
 The app is a thin shell: the whole interface comes live from this PC, so rebuild only when android/ changes.
 Needs a JDK 17+ and the Android SDK (android/local.properties points to it).
@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ANDROID = ROOT / "android"
 OUT = ANDROID / "app" / "build" / "outputs" / "apk" / "release" / "app-release.apk"
-DIST = ROOT / "dist" / "Branchwise.apk"
+DIST = ROOT / "dist" / "Koro.apk"
 
 
 def main() -> None:

@@ -295,7 +295,7 @@ function showStart(sectionId) {
   $('regen').hidden = true;
   $('quiz-top').hidden = true;
   localStorage.removeItem('lastTopic');
-  $('top-title').textContent = 'Branchwise';
+  $('top-title').textContent = 'Koro';
   $('top-chip').innerHTML = '';
   document.querySelectorAll('.lessons li').forEach(li => li.classList.remove('active'));
   $('topic-input').focus();
@@ -363,11 +363,11 @@ function sheet_event(topicId, kind, data) {
   if (kind === 'start') { live.md = ''; live.sources = null; live.started ||= Date.now(); }
   if (kind === 'status') {
     live.step = data.step; live.status = data.text;
-    if (visible) { showProgress(data.step, data.text); if (!live.md) renderLive(); }
+    if (visible) { showProgress(data.step, data.text); if (!live.md.trim()) renderLive(); }
   }
   if (kind === 'title') {
     live.title = data.title;
-    if (visible) $('top-title').textContent = data.title;
+    if (visible) { $('top-title').textContent = data.title; if (!live.md.trim()) renderLive(); }
     loadTopics();
   }
   if (kind === 'sources') { live.sources = data.sources; live.images = data.images || []; if (visible) showSources(data.sources); }
@@ -398,8 +398,16 @@ function renderLive() {
   const sc = $('scroll');
   const atBottom = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 120;
   const el = $('sheet');
-  if (!live.md.trim()) {               // nothing written yet: a shimmering outline of the sheet
-    if (!el.querySelector('.skeleton')) el.innerHTML = '<div class="skeleton"><i class="h"></i><i></i><i></i><i></i><i></i><i></i><i class="h2"></i><i></i><i></i><i></i></div>';
+  if (!live.md.trim()) {               // nothing written yet: the lesson's tree grows while sources are read
+    if (!el.querySelector('.tree-box')) {
+      const t = state.topics.find(x => x.id === state.current);
+      const sec = t && sectionOf(t.section_id);
+      state.tree = Tree.mount(el, { seed: live.title || state.current, color: sec ? COLORS[sec.color] : '#ffffff',
+        title: live.title || 'Nowa lekcja', text: live.status });
+    }
+    state.tree.stage(live.step || 1);
+    state.tree.text(live.status);
+    if (live.title) state.tree.title(live.title);
     return;
   }
   const before = el.children.length;
@@ -437,7 +445,7 @@ setInterval(tickClock, 1000);
 function notifyDone(title) {
   if (document.hasFocus()) return;
   document.title = `✓ Gotowe: ${title || 'arkusz'}`;
-  window.addEventListener('focus', () => { document.title = 'Branchwise'; }, { once: true });
+  window.addEventListener('focus', () => { document.title = 'Koro'; }, { once: true });
 }
 
 function showError(text) {

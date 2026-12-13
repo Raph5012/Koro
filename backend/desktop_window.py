@@ -20,8 +20,8 @@ from config import data_dir
 
 log = logging.getLogger(__name__)
 APP_ID = "LearningApp.Desktop"
-TITLE = "Branchwise"
-OLD_TITLE = "LearningApp"
+TITLE = "Koro"
+OLD_TITLES = ("Branchwise", "LearningApp")
 ROOT = Path(__file__).resolve().parent.parent
 ICON = ROOT / "frontend" / "favicon.ico"
 IS_WINDOWS = sys.platform == "win32"
@@ -172,12 +172,13 @@ def ensure_shortcuts() -> None:
             if not folder.is_dir():
                 continue
             path = folder / f"{TITLE}.lnk"
-            old = folder / f"{OLD_TITLE}.lnk"
-            if old.exists() and not path.exists():
-                try:
-                    old.rename(path)             # the app was renamed: keep the user's shortcut, new name
-                except OSError:
-                    pass
+            for old_title in OLD_TITLES:            # the app was renamed: keep the user's shortcut, new name
+                old = folder / f"{old_title}.lnk"
+                if old.exists():
+                    try:
+                        old.rename(path) if not path.exists() else old.unlink()
+                    except OSError:
+                        pass
             marker = data_dir() / "desktop_shortcut_made"
             if folder != places[0] and not path.exists() and marker.exists():
                 continue                    # made once; if the user deleted it, leave it deleted

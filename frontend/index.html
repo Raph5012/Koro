@@ -2,8 +2,8 @@
 <html lang="pl">
 <head>
   <meta charset="utf-8">
-  <title>Branchwise</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Koro</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#000000">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icon-192.png">
@@ -18,12 +18,12 @@
 </head>
 <body>
   <nav class="rail">
-    <div class="logo" title="Branchwise">LA</div>
+    <div class="logo" title="Koro">LA</div>
     <button class="rail-btn active" data-view="learn" title="Nauka"><svg viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13z"/></svg></button>
     <button class="rail-btn" data-view="tests" title="Testy i wyniki"><svg viewBox="0 0 24 24"><path d="M9 11l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg></button>
     <button class="rail-btn soon" title="Fiszki i powtórki (wkrótce)" disabled><svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="13" rx="2.5"/><path d="M8 4h10.5A2.5 2.5 0 0 1 21 6.5V17"/></svg></button>
     <div class="rail-bottom">
-      <button class="rail-btn" id="phone-btn" title="Telefon: otwórz Branchwise na telefonie"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.5h2"/></svg></button>
+      <button class="rail-btn" id="phone-btn" title="Telefon: otwórz Koro na telefonie"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.5h2"/></svg></button>
       <div class="rail-status">
         <span class="dot" id="dot-ai" title="Model"></span>
         <span class="dot" id="dot-db" title="Baza danych"></span>
@@ -46,9 +46,9 @@
 
   <main>
     <header class="topbar">
-      <button class="icon-btn" id="menu-btn" title="Tematy"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <button class="icon-btn" id="menu-btn" title="Sekcje i lekcje" aria-label="Menu"><span class="burger"><i></i><i></i><i></i></span></button>
       <span class="top-chip" id="top-chip"></span>
-      <span class="top-title" id="top-title">Branchwise</span>
+      <span class="top-title" id="top-title">Koro</span>
       <span class="spacer"></span>
       <button class="ghost-btn" id="quiz-top" hidden title="Quiz z tego arkusza (Ctrl+Q)"><svg viewBox="0 0 24 24"><path d="M9 11l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg><span class="lbl">Sprawdź się</span></button>
       <button class="ghost-btn" id="regen" hidden title="Napisz arkusz od nowa (świeże źródła)"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg><span class="lbl">Odśwież</span></button>
@@ -135,7 +135,7 @@
   <div class="modal-bg" id="phone-modal" hidden>
     <div class="modal">
       <button class="icon-btn modal-x" id="phone-close" title="Zamknij"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-      <h2>Branchwise na telefonie</h2>
+      <h2>Koro na telefonie</h2>
       <p class="muted">Telefon musi być w tej samej sieci Wi-Fi. Zeskanuj kod aparatem, pobierz aplikację na Androida i zainstaluj ją raz. Zawsze pokazuje aktualną wersję z tego komputera, więc nie trzeba jej aktualizować.</p>
       <div class="qr" id="phone-qr"></div>
       <div class="phone-rows">
@@ -145,7 +145,7 @@
       <div class="quiz-actions">
         <button class="ghost-btn bordered" id="phone-newpin" title="Wszystkie telefony będą musiały zalogować się ponownie">Nowy PIN</button>
       </div>
-      <p class="quiz-note">Komputer musi być włączony, a Branchwise uruchomiony. Po zamknięciu okna serwer działa dalej, żeby telefon miał dostęp.</p>
+      <p class="quiz-note">Komputer musi być włączony, a Koro uruchomione. Po zamknięciu okna serwer działa dalej, żeby telefon miał dostęp.</p>
     </div>
   </div>
 
@@ -171,6 +171,7 @@
   <div class="tip" id="tip" hidden></div>
   <!-- Functions Python calls (Eel reads this line): eel.expose(sheet_event) eel.expose(quiz_event) eel.expose(roadmap_event) -->
   <script src="js/icons.js"></script>
+  <script src="js/tree.js"></script>
   <script src="js/render.js"></script>
   <script src="js/quiz.js"></script>
   <script src="js/roadmap.js"></script>
