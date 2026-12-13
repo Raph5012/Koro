@@ -174,31 +174,36 @@ const Road = (() => {
     map.classList.toggle('mob', mob);
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.setAttribute('width', W); svg.setAttribute('height', H);
-    const out = [`<path id="trunk" class="trunk" pathLength="1" d="M${tx} 0 L${tx} ${H - 30}"/>`];
+    // drawn in layers so nothing blends: grey branches, then coloured ones, then the trunk and its knots on top
+    const grey = [], lit = [], top = [`<path id="trunk" class="trunk" pathLength="1" d="M${tx} 0 L${tx} ${H - 30}"/>`];
     const rel = el => { const b = el.getBoundingClientRect(); return { l: b.left - box.left, r: b.right - box.left, t: b.top - box.top, b: b.bottom - box.top }; };
     map.querySelectorAll('.tm-head').forEach(hd => {
       const c = rel(hd.querySelector('.tm-num'));
-      out.push(`<circle class="knot ${hd.classList.contains('in') ? 'in' : ''}" data-key="${hd.dataset.key}" cx="${tx}" cy="${(c.t + c.b) / 2}" r="5"/>`);
+      top.push(`<circle class="knot ${hd.classList.contains('in') ? 'in' : ''}" data-key="${hd.dataset.key}" cx="${tx}" cy="${(c.t + c.b) / 2}" r="5"/>`);
     });
     map.querySelectorAll('.tm-row').forEach(rw => {
-      const card = rel(rw.querySelector(':scope > .tm-node'));
       const node = rw.querySelector(':scope > .tm-node');
+      const card = rel(node);
       const cls = node.classList.contains('known') || node.classList.contains('mastered') ? 'ok' : node.classList.contains('next') ? 'next' : '';
       const y = card.t + 24, inCls = rw.classList.contains('in') ? ' in' : '';
+      const layer = cls ? lit : grey;
       let d;
       if (rw.dataset.parent) {
         const p = rel(map.querySelector(`[data-key="${rw.dataset.parent}"] > .tm-node`));
         const left = rw.classList.contains('left') && !mob;
-        const px = left ? p.r - 22 : p.l + 22, ex = left ? card.r : card.l;
-        d = `M${px} ${p.b} L${px} ${y - 12} Q${px} ${y} ${px + (left ? -12 : 12)} ${y} L${ex} ${y}`;
+        const px = left ? card.r + 12 : card.l - 12, ex = left ? card.r : card.l;
+        d = `M${px} ${p.b} L${px} ${y - 10} Q${px} ${y} ${ex} ${y}`;
       } else {
+        // each branch leaves the trunk at its own height, so branches never cross or overlap
         const ex = mob ? card.l : rw.classList.contains('left') ? card.r : card.l;
-        d = `M${tx} ${y - 44} C${tx} ${y - 8} ${(tx + ex) / 2} ${y} ${ex} ${y}`;
-        out.push(`<circle class="bud ${cls}${inCls}" data-key="${rw.dataset.key}" cx="${ex}" cy="${y}" r="3.5"/>`);
+        const dx = ex - tx;
+        d = `M${tx} ${y - 16} C${tx + dx * .45} ${y - 16} ${tx + dx * .55} ${y} ${ex} ${y}`;
+        layer.push(`<circle class="bud ${cls}${inCls}" data-key="${rw.dataset.key}" cx="${ex}" cy="${y}" r="3.5"/>`);
       }
-      out.push(`<path class="branch ${cls}${inCls}" data-key="${rw.dataset.key}" pathLength="1" d="${d}"/>`);
+      layer.unshift(`<path class="branch ${cls}${inCls}" data-key="${rw.dataset.key}" pathLength="1" d="${d}"/>`);
     });
-    out.push(`<circle class="sap" r="3"><animateMotion dur="5s" repeatCount="indefinite"><mpath href="#trunk"/></animateMotion></circle>`);
+    top.push(`<circle class="sap" r="3"><animateMotion dur="5s" repeatCount="indefinite"><mpath href="#trunk"/></animateMotion></circle>`);
+    const out = [...grey, ...lit, ...top];
     svg.innerHTML = out.join('');
     trunkProgress();
   }

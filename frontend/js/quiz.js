@@ -24,6 +24,7 @@ const Quiz = (() => {
     $('quiz-fill').style.width = '0';
     $('quiz-count').textContent = '';
     body().innerHTML = '<div class="quiz-card muted"><span class="spinner"></span> Przygotowuję pytania</div>';
+    q.tree = null;
     const info = await call('quiz_prepare', topicId);
     if (info.error) { body().innerHTML = ''; body().append(el('div', 'error', info.error)); return; }
     q.info = info;
@@ -60,13 +61,15 @@ const Quiz = (() => {
     setTimeout(() => card.querySelector('button')?.focus(), 0);
   }
 
+  // while the model writes questions a small tree grows, and it keeps growing with each update
   function waitForModel(text) {
+    const msg = text || 'Model układa pytania ze sprawdzonych faktów';
+    if (q.tree && body().contains(q.tree.el)) { q.tree.text(msg); q.tree.stage(Math.min(4, (q.treeStage = (q.treeStage || 2) + 1))); return; }
     body().innerHTML = '';
-    const card = el('div', 'quiz-card');
-    card.innerHTML = '<div class="progress-text"><span class="spinner"></span><span></span></div>';
-    card.querySelector('span:last-child').textContent = text || 'Model układa pytania ze sprawdzonych faktów';
-    card.append(el('div', 'quiz-note', 'Możesz w tym czasie wrócić do arkusza, pytania zapiszą się same.'));
-    body().append(card);
+    q.tree = Tree.mount(body(), { seed: 'quiz' + q.topic, color: '#ffffff', title: 'Układam pytania', text: msg });
+    q.treeStage = 1; q.tree.stage(1);
+    setTimeout(() => q.tree && q.tree.stage(q.treeStage = Math.max(q.treeStage, 2)), 900);
+    body().append(el('div', 'quiz-note center', 'Możesz w tym czasie wrócić do arkusza, pytania zapiszą się same.'));
   }
 
   eel.expose(quiz_event);

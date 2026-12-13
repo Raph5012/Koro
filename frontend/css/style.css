@@ -794,3 +794,25 @@ body.drawer #menu-btn svg { transform: none; }
 @keyframes bud { from { opacity: 0; transform: scale(0); } to { opacity: .55; transform: scale(.55); } }
 .tree-box.s1 .glow { opacity: .35; animation: breathe 2.4s ease-in-out infinite; }
 .sheet-wrap .sheet { position: relative; }
+
+/* branches: solid colours, no glow bleeding into each other */
+.tmap-svg .branch { stroke: #4d4d4d; stroke-width: 2; }
+.tmap-svg .branch.ok { stroke: var(--leaf); stroke-opacity: 1; filter: none; }
+.tmap-svg .branch.next { stroke: #fff; stroke-width: 2.5; filter: none; }
+.tmap-svg .bud { fill: #4d4d4d; }
+.tmap-svg .trunk { filter: none; }
+
+/* the lesson text flows in: each new block fades up out of a soft blur, the tree bows out first */
+.sheet > .fresh { animation: block-in .75s var(--ease) both; }
+@keyframes block-in { from { opacity: 0; transform: translateY(12px); filter: blur(6px); } 60% { filter: blur(0); } to { opacity: 1; transform: none; filter: none; } }
+.sheet > .tree-box.leaving { animation: tree-out .45s var(--ease) forwards; }
+@keyframes tree-out { to { opacity: 0; transform: scale(.94) translateY(-10px); filter: blur(6px); } }
+.sheet > .grow-tail { position: relative; }
+.sheet > .grow-tail::after { content: ''; position: absolute; inset: auto 0 0 0; height: 1.6em; pointer-events: none; background: linear-gradient(transparent, #000); opacity: .55; }
+
+/* fact-checking: a soft light sweeps up and down the text */
+.sheet.verifying::after { content: ''; position: absolute; left: -24px; right: -24px; height: 140px; top: 0; pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(255,255,255,.05) 70%, rgba(255,255,255,.12)); border-bottom: 1px solid rgba(255,255,255,.35);
+  box-shadow: 0 10px 30px -10px rgba(255,255,255,.25); animation: verify-scan 3.4s ease-in-out infinite alternate; }
+@keyframes verify-scan { from { top: 0; } to { top: calc(100% - 140px); } }
+.quiz-note.center { text-align: center; color: var(--faint); margin-top: 6px; }

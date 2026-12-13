@@ -410,18 +410,37 @@ function renderLive() {
     if (live.title) state.tree.title(live.title);
     return;
   }
-  const before = el.children.length;
   const t0 = performance.now();
-  el.innerHTML = Render.toHtml(live.md, live.images);
-  if (el.children.length > before && el.lastElementChild) el.lastElementChild.classList.add('fresh');
-  Render.decorate(el, { drawDiagrams: false });
+  const tree = el.querySelector(':scope > .tree-box');
+  if (tree && !tree.classList.contains('leaving')) {       // let the tree bow out before the text flows in
+    tree.classList.add('leaving');
+    setTimeout(() => { tree.remove(); renderLive(); }, 450);
+    return;
+  }
+  if (tree) return;
+  // only touch the blocks that changed: finished blocks stay put, new ones fade in, the growing one updates in place
+  const tmp = document.createElement('div');
+  tmp.innerHTML = Render.toHtml(live.md, live.images);
+  Render.decorate(tmp, { drawDiagrams: false });
+  const next = [...tmp.children];
+  next.forEach((n, i) => {
+    const key = n.outerHTML, cur = el.children[i];
+    if (cur && cur._k === key) return;
+    n._k = key;
+    if (cur) { if (cur.classList.contains('fresh')) n.classList.add('fresh'); n.style.animationDelay = '-1s'; cur.replaceWith(n); }
+    else { n.classList.add('fresh'); el.append(n); }
+  });
+  while (el.children.length > next.length) el.lastElementChild.remove();
+  el.querySelectorAll(':scope > .grow-tail').forEach(x => x.classList.remove('grow-tail'));
+  if (live.step === 3 && el.lastElementChild) el.lastElementChild.classList.add('grow-tail');
   state.renderCost = performance.now() - t0;
   el.classList.toggle('streaming-caret', live.step === 3);
-  if (atBottom && live.step === 3) sc.scrollTop = sc.scrollHeight;
+  if (atBottom && live.step === 3) sc.scrollTo({ top: sc.scrollHeight, behavior: 'smooth' });
 }
 
 function showProgress(step, text) {
   $('progress').hidden = false;
+  $('sheet').classList.toggle('verifying', step === 4);   // a light sweeps over the text while facts are checked
   $('progress-text').textContent = text || '';
   tickClock();
   document.querySelectorAll('#steps li').forEach(li => {
@@ -455,6 +474,7 @@ function showError(text) {
 
 // ---------- finished sheet ----------
 async function showSheet(sheet) {
+  $('sheet').classList.remove('verifying');
   if (!sheet) return;
   state.sheet = sheet;
   const ready = sheet.status === 'ready';
