@@ -83,20 +83,7 @@ const Road = (() => {
     } else if (flat.length) {
       box.append(h('div', 'next-card done', 'Cała mapa opanowana. Możesz rozwinąć dowolny temat głębiej albo dodać nowe cele.'));
     }
-    d.branches.forEach((b, i) => {
-      const all = []; const w = items => items.forEach(n => { all.push(n); w(n.children); }); w(b.nodes);
-      const done = all.filter(n => n.state === 'known' || n.state === 'mastered').length;
-      const st = h('section', 'stage' + (all.length && done === all.length ? ' complete' : ''));
-      const head = h('div', 'stage-head');
-      const num = h('span', 'stage-num', String(i + 1));
-      const t = h('div', 'stage-titles');
-      t.append(h('div', 'stage-title', b.title));
-      if (b.goal) t.append(h('div', 'stage-goal', b.goal));
-      head.append(num, t, h('span', 'stage-count', `${done}/${all.length}`));
-      st.append(head, path(b.nodes, d.next_id));
-      box.append(st);
-    });
-    if (!r.animated) { r.animated = true; stagger(box); }
+    box.append(treeMap(d));
     box.append(bar);
   }
 
@@ -123,6 +110,119 @@ const Road = (() => {
       ol.append(li);
     });
     return ol;
+  }
+
+  // ---------- the map drawn as a tree: trunk down the middle, lessons on branches left and right ----------
+  const NS = 'http://www.w3.org/2000/svg';
+  r.seen = new Set();
+
+  function treeMap(d) {
+    const sec = sectionOf(r.section);
+    const map = h('div', 'tmap');
+    map.style.setProperty('--leaf', sec ? COLORS[sec.color] : '#fff');
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'tmap-svg');
+    map.append(svg);
+    d.branches.forEach((b, i) => {
+      const all = []; const w = items => items.forEach(n => { all.push(n); w(n.children); }); w(b.nodes);
+      const done = all.filter(n => n.state === 'known' || n.state === 'mastered').length;
+      const head = h('div', 'tm-head' + (all.length && done === all.length ? ' complete' : ''));
+      head.dataset.key = 'h' + b.id;
+      head.append(h('span', 'tm-num', String(i + 1)), h('div', 'tm-title', b.title));
+      if (b.goal) head.append(h('div', 'tm-goal', b.goal));
+      head.append(h('div', 'tm-count', `${done}/${all.length}`));
+      map.append(head);
+      b.nodes.forEach((n, j) => map.append(row(n, j % 2 ? 'right' : 'left', d.next_id, j + 1, null)));
+    });
+    requestAnimationFrame(() => { draw(map); watch(map); });
+    new ResizeObserver(() => draw(map)).observe(map);
+    return map;
+  }
+
+  function row(n, side, nextId, num, parentId) {
+    const wrap = h('div', `tm-row ${side}` + (parentId ? ' twig' : '') + (r.seen.has(n.id) ? ' in' : ''));
+    wrap.dataset.key = 'n' + n.id;
+    if (parentId) wrap.dataset.parent = 'n' + parentId;
+    const card = h('div', `tm-node ${n.state || 'todo'}` + (n.id === nextId ? ' next' : '') + (r.openNode === n.id ? ' open' : '') + (r.expanding.has(n.id) ? ' sprouting' : ''));
+    const top = h('button', 'tm-top');
+    const mark = h('span', 'tm-mark');
+    mark.innerHTML = n.state === 'known' || n.state === 'mastered' ? '<svg class="ic" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>' : String(num);
+    top.append(mark, h('span', 'tm-name', n.title));
+    const tag = tagText(n);
+    if (tag) top.append(h('span', 'node-tag ' + (n.state || ''), tag));
+    const more = h('div', 'tm-more');
+    const inner = h('div', 'tm-inner');
+    if (n.summary) inner.append(h('div', 'node-sum', n.summary));
+    inner.append(actions(n, false));
+    more.append(inner);
+    top.onclick = () => { r.openNode = r.openNode === n.id ? null : n.id;
+      document.querySelectorAll('.tm-node.open').forEach(c => c !== card && c.classList.remove('open'));
+      card.classList.toggle('open', r.openNode === n.id); };
+    card.append(top, more);
+    wrap.append(card);
+    n.children.forEach((c, k) => wrap.append(row(c, side, nextId, `${num}.${k + 1}`, n.id)));
+    return wrap;
+  }
+
+  // branches: computed from where the cards ended up, redrawn when the layout changes
+  function draw(map) {
+    const svg = map.querySelector('.tmap-svg');
+    if (!svg || !map.isConnected) return;
+    const W = map.clientWidth, H = map.scrollHeight, mob = W < 620;
+    const box = map.getBoundingClientRect();
+    const tx = mob ? 18 : W / 2;
+    map.classList.toggle('mob', mob);
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.setAttribute('width', W); svg.setAttribute('height', H);
+    const out = [`<path id="trunk" class="trunk" pathLength="1" d="M${tx} 0 L${tx} ${H - 30}"/>`];
+    const rel = el => { const b = el.getBoundingClientRect(); return { l: b.left - box.left, r: b.right - box.left, t: b.top - box.top, b: b.bottom - box.top }; };
+    map.querySelectorAll('.tm-head').forEach(hd => {
+      const c = rel(hd.querySelector('.tm-num'));
+      out.push(`<circle class="knot ${hd.classList.contains('in') ? 'in' : ''}" data-key="${hd.dataset.key}" cx="${tx}" cy="${(c.t + c.b) / 2}" r="5"/>`);
+    });
+    map.querySelectorAll('.tm-row').forEach(rw => {
+      const card = rel(rw.querySelector(':scope > .tm-node'));
+      const node = rw.querySelector(':scope > .tm-node');
+      const cls = node.classList.contains('known') || node.classList.contains('mastered') ? 'ok' : node.classList.contains('next') ? 'next' : '';
+      const y = card.t + 24, inCls = rw.classList.contains('in') ? ' in' : '';
+      let d;
+      if (rw.dataset.parent) {
+        const p = rel(map.querySelector(`[data-key="${rw.dataset.parent}"] > .tm-node`));
+        const left = rw.classList.contains('left') && !mob;
+        const px = left ? p.r - 22 : p.l + 22, ex = left ? card.r : card.l;
+        d = `M${px} ${p.b} L${px} ${y - 12} Q${px} ${y} ${px + (left ? -12 : 12)} ${y} L${ex} ${y}`;
+      } else {
+        const ex = mob ? card.l : rw.classList.contains('left') ? card.r : card.l;
+        d = `M${tx} ${y - 44} C${tx} ${y - 8} ${(tx + ex) / 2} ${y} ${ex} ${y}`;
+        out.push(`<circle class="bud ${cls}${inCls}" data-key="${rw.dataset.key}" cx="${ex}" cy="${y}" r="3.5"/>`);
+      }
+      out.push(`<path class="branch ${cls}${inCls}" data-key="${rw.dataset.key}" pathLength="1" d="${d}"/>`);
+    });
+    out.push(`<circle class="sap" r="3"><animateMotion dur="5s" repeatCount="indefinite"><mpath href="#trunk"/></animateMotion></circle>`);
+    svg.innerHTML = out.join('');
+    trunkProgress();
+  }
+
+  function watch(map) {
+    const io = new IntersectionObserver(es => es.forEach(e => {
+      if (!e.isIntersecting) return;
+      const el = e.target;
+      el.classList.add('in');
+      if (el.dataset.key?.startsWith('n')) r.seen.add(+el.dataset.key.slice(1));
+      map.querySelectorAll(`.tmap-svg [data-key="${el.dataset.key}"]`).forEach(p => p.classList.add('in'));
+      io.unobserve(el);
+    }), { root: $('scroll'), threshold: .2 });
+    map.querySelectorAll('.tm-head, .tm-row').forEach(el => el.classList.contains('in') ? null : io.observe(el));
+  }
+
+  // the trunk grows down as you scroll
+  function trunkProgress() {
+    const map = document.querySelector('.tmap'), trunk = map?.querySelector('.trunk');
+    if (!trunk) return;
+    const sc = $('scroll');
+    const top = map.getBoundingClientRect().top - sc.getBoundingClientRect().top;
+    const p = Math.max(0, Math.min(1, (sc.clientHeight * .85 - top) / map.scrollHeight));
+    trunk.style.strokeDashoffset = String(1 - p);
   }
 
   function tagText(n) {
@@ -278,6 +378,7 @@ const Road = (() => {
   }
 
   function init() {
+    $('scroll').addEventListener('scroll', () => requestAnimationFrame(trunkProgress), { passive: true });
     document.querySelectorAll('#road-tabs button').forEach(b => b.onclick = () => { r.tab = b.dataset.tab; header(); r.tab === 'lessons' ? renderLessons() : renderMap(); });
     $('road-edit').onclick = () => { const sec = sectionOf(r.section); if (sec) openSectionModal(sec, () => header()); };
   }
