@@ -207,8 +207,11 @@ figure.pic figcaption span { color: var(--faint); }
 .choice-key { width: 24px; height: 24px; flex-shrink: 0; border-radius: 8px; background: var(--hover); color: var(--muted); display: grid; place-items: center; font-size: .78rem; font-weight: 700; }
 .choice.picked { border-color: #9a9a9a; } .choice.picked .choice-key { background: var(--text); color: #171717; }
 .choice:disabled { cursor: default; }
-.choice.right, .order-item.right, .match-item.right { border-color: #5f9f78; background: #1d2a22; }
-.choice.wrong, .order-item.wrong, .match-item.wrong { border-color: #9f5f63; background: #2c2022; }
+.choice.right, .order-item.right, .match-item.right { border-color: #6fbf8c; background: #1f3427; }
+.choice.wrong, .order-item.wrong, .match-item.wrong { border-color: #c4747a; background: #3a2326; }
+.choice.wrong .choice-key { background: #c4747a; color: #101010; }
+.choice.right::after { content: "✓"; margin-left: auto; color: #8fd9a8; font-weight: 700; }
+.choice.wrong::after { content: "✗"; margin-left: auto; color: #f0a3a8; font-weight: 700; }
 .choice.right .choice-key { background: #5f9f78; color: #101010; }
 
 .quiz-text { width: 100%; resize: vertical; background: #232323; border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; line-height: 1.55; outline: none; }
