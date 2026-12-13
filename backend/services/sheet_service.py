@@ -13,7 +13,7 @@ from datetime import date
 
 from backend import prompts
 from backend.db.session import session_scope
-from backend.models import Sheet, Topic
+from backend.models import Section, Sheet, Topic
 from backend.providers import gentle, ollama
 from backend.research import gather as gather_mod
 from backend.research import web
@@ -26,13 +26,15 @@ MATH = re.compile(r"\$\$[^$]+\$\$|\$[^$\n]+\$")
 
 
 # ---------- topics ----------
-def create_topic(query: str, lang: str = "pl", depth: str = "normal") -> dict:
+def create_topic(query: str, lang: str = "pl", depth: str = "normal", section_id: int | None = None) -> dict:
     query = " ".join((query or "").split())[:500]
     if not query:
         raise ValueError("Wpisz temat.")
     with session_scope() as s:
+        if section_id and not s.get(Section, int(section_id)):
+            section_id = None
         t = Topic(title=query[:200], query=query, lang=lang if lang in ("pl", "en") else "pl",
-                  depth=depth if depth in prompts.DEPTH else "normal")
+                  depth=depth if depth in prompts.DEPTH else "normal", section_id=int(section_id) if section_id else None)
         s.add(t)
         s.flush()
         return {"id": t.id, "title": t.title}
@@ -50,7 +52,7 @@ def list_topics() -> list[dict]:
         out = []
         for t in topics:
             status, stats = latest.get(t.id, ("none", {}))
-            out.append({"id": t.id, "title": t.title, "updated": t.updated_at.isoformat(),
+            out.append({"id": t.id, "title": t.title, "updated": t.updated_at.isoformat(), "section_id": t.section_id,
                         "status": status, "unsure": stats.get("unsure", 0)})
         return out
 
@@ -70,6 +72,7 @@ def get_topic(topic_id: int) -> dict | None:
             return None
         last = t.sheets[-1] if t.sheets else None
         return {"id": t.id, "title": t.title, "query": t.query, "lang": t.lang, "depth": t.depth,
+                "section_id": t.section_id,
                 "sheet": _sheet_dict(last) if last else None}
 
 

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <title>LearningApp</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#212121">
+  <meta name="theme-color" content="#232326">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icon-192.png">
   <link rel="icon" href="/favicon.ico">
@@ -18,14 +18,16 @@
 </head>
 <body>
   <nav class="rail">
-    <div class="logo">LA</div>
-    <button class="rail-btn active" data-view="learn" title="Nauka"><svg viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13z"/></svg><span>Nauka</span></button>
-    <button class="rail-btn" data-view="tests" title="Testy i wyniki"><svg viewBox="0 0 24 24"><path d="M9 11l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg><span>Testy</span></button>
-    <button class="rail-btn soon" title="Fiszki i powtórki (etap 3)" disabled><svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="13" rx="2.5"/><path d="M8 4h10.5A2.5 2.5 0 0 1 21 6.5V17"/></svg><span>Fiszki</span></button>
-    <button class="rail-btn" id="phone-btn" title="Telefon: otwórz LearningApp na telefonie"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.5h2"/></svg><span>Telefon</span></button>
-    <div class="rail-status">
-      <span class="dot" id="dot-ai" title="Model"></span>
-      <span class="dot" id="dot-db" title="Baza danych"></span>
+    <div class="logo" title="LearningApp">LA</div>
+    <button class="rail-btn active" data-view="learn" title="Nauka"><svg viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13z"/></svg></button>
+    <button class="rail-btn" data-view="tests" title="Testy i wyniki"><svg viewBox="0 0 24 24"><path d="M9 11l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg></button>
+    <button class="rail-btn soon" title="Fiszki i powtórki (wkrótce)" disabled><svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="13" rx="2.5"/><path d="M8 4h10.5A2.5 2.5 0 0 1 21 6.5V17"/></svg></button>
+    <div class="rail-bottom">
+      <button class="rail-btn" id="phone-btn" title="Telefon: otwórz LearningApp na telefonie"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 17.5h2"/></svg></button>
+      <div class="rail-status">
+        <span class="dot" id="dot-ai" title="Model"></span>
+        <span class="dot" id="dot-db" title="Baza danych"></span>
+      </div>
     </div>
   </nav>
 
@@ -34,14 +36,18 @@
       <button data-view="learn"><svg viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M13 4h5.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H13z"/></svg>Nauka</button>
       <button data-view="tests"><svg viewBox="0 0 24 24"><path d="M9 11l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg>Testy</button>
     </div>
-    <button class="new-btn" id="new-topic"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Nowy temat</button>
-    <div class="side-title">Tematy</div>
-    <ul id="topic-list"></ul>
+    <div class="side-top">
+      <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="topic-search" placeholder="Szukaj lekcji" autocomplete="off"></label>
+      <button class="square-btn" id="new-topic" title="Nowa lekcja (Ctrl+N)"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    </div>
+    <div class="side-head"><span>Sekcje</span><button class="mini-btn" id="new-section" title="Nowa sekcja"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    <div id="section-list"></div>
   </aside>
 
   <main>
     <header class="topbar">
       <button class="icon-btn" id="menu-btn" title="Tematy"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <span class="top-chip" id="top-chip"></span>
       <span class="top-title" id="top-title">LearningApp</span>
       <span class="spacer"></span>
       <button class="ghost-btn" id="quiz-top" hidden title="Quiz z tego arkusza (Ctrl+Q)"><svg viewBox="0 0 24 24"><path d="M9 11l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg><span class="lbl">Sprawdź się</span></button>
@@ -52,12 +58,13 @@
     <div class="scroll" id="scroll">
       <!-- start screen -->
       <section class="start" id="start">
-        <h1>Czego chcesz się dziś nauczyć?</h1>
+        <h1 id="start-title">Czego chcesz się dziś nauczyć?</h1>
         <p class="muted">Arkusz powstaje tylko ze sprawdzonych źródeł: każde zdanie ma przypis, a każde twierdzenie jest
           porównywane ze źródłem.</p>
         <div class="composer">
           <textarea id="topic-input" rows="1" maxlength="500" placeholder="np. fotosynteza, wojna trzydziestoletnia, jak działa kredyt hipoteczny"></textarea>
           <div class="composer-row">
+            <button class="pick-btn" id="section-pick" title="Sekcja, do której trafi lekcja"></button>
             <select id="depth-select" title="Długość arkusza"><option value="short">Krótko</option><option value="normal" selected>Normalnie</option><option value="deep">Szczegółowo</option></select>
             <select id="lang-select" title="Język arkusza"><option value="pl">Polski</option><option value="en">English</option></select>
             <span class="spacer"></span>
@@ -130,8 +137,28 @@
     </div>
   </div>
 
+  <div class="modal-bg" id="section-modal" hidden>
+    <div class="modal">
+      <button class="icon-btn modal-x" id="section-close" title="Zamknij"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <h2 id="section-modal-title">Nowa sekcja</h2>
+      <div class="sec-name-row"><span id="section-preview"></span><input id="section-name" maxlength="80" placeholder="np. Trading, Biologia, Historia" autocomplete="off"></div>
+      <div class="pick-label">Ikona</div>
+      <div class="icon-grid" id="icon-grid"></div>
+      <div class="pick-label">Kolor</div>
+      <div class="color-row" id="color-row"></div>
+      <div class="quiz-actions">
+        <button class="primary-btn" id="section-save">Zapisz</button>
+        <span class="spacer"></span>
+        <button class="link-btn danger" id="section-delete" hidden>Usuń sekcję</button>
+      </div>
+      <p class="quiz-note" id="section-del-note" hidden>Usunięcie sekcji nie usuwa lekcji: trafią do „Bez sekcji”.</p>
+    </div>
+  </div>
+
+  <div class="menu" id="menu" hidden></div>
   <div class="tip" id="tip" hidden></div>
   <!-- Functions Python calls (Eel reads this line): eel.expose(sheet_event) eel.expose(quiz_event) -->
+  <script src="js/icons.js"></script>
   <script src="js/render.js"></script>
   <script src="js/quiz.js"></script>
   <script src="js/app.js"></script>

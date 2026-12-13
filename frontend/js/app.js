@@ -2,7 +2,7 @@
 // LearningApp page: topic list, start screen, live sheet (streamed while written), verification and sources.
 
 const $ = id => document.getElementById(id);
-const state = { topics: [], current: null, live: {}, renderTimer: null, renderCost: 0, typical: null };
+const state = { topics: [], sections: [], pickSection: null, current: null, live: {}, renderTimer: null, renderCost: 0, typical: null };
 const EXAMPLES = ['Fotosynteza', 'Wojna trzydziestoletnia', 'Jak działa kredyt hipoteczny', 'Układ odpornościowy',
   'Sztuczna inteligencja: jak działają modele językowe', 'Rewolucja francuska'];
 
@@ -10,47 +10,217 @@ const call = async (fn, ...args) => {
   try { return await eel[fn](...args)(); } catch (e) { return { error: String(e) }; }
 };
 
-// ---------- topic list ----------
+// ---------- sections and lessons (sidebar) ----------
+const sectionOf = id => state.sections.find(x => x.id === id) || null;
+const collapsed = () => new Set(JSON.parse(localStorage.getItem('collapsed') || '[]'));
+
 async function loadTopics() {
-  const list = await call('topics_list');
+  const [list, secs] = await Promise.all([call('topics_list'), call('sections_list')]);
   if (list.error) return;
   state.topics = list;
-  const ul = $('topic-list');
-  ul.innerHTML = '';
-  for (const t of list) {
-    const li = document.createElement('li');
-    if (t.id === state.current) li.classList.add('active');
-    const open = document.createElement('button');
-    open.className = 'topic-open';
-    const name = document.createElement('span');
-    name.className = 'name';
-    name.textContent = t.title;
-    open.append(name);
-    if (t.status === 'working' || t.status === 'error') {
-      const st = document.createElement('span');
-      st.className = 'st ' + t.status;
-      open.append(st);
-    }
-    open.onclick = () => openTopic(t.id);
-    const del = document.createElement('button');
-    del.className = 'topic-del';
-    del.title = 'Usuń temat';
-    del.textContent = '×';
-    del.onclick = async e => {
-      e.stopPropagation();
-      if (!confirm(`Usunąć „${t.title}”?`)) return;
-      await call('topic_delete', t.id);
-      if (state.current === t.id) showStart();
-      loadTopics();
+  if (!secs.error) state.sections = secs;
+  renderSidebar();
+  updateTopChip();
+  renderSectionPick();
+}
+
+function renderSidebar() {
+  const box = $('section-list');
+  box.innerHTML = '';
+  const q = $('topic-search').value.trim().toLowerCase();
+  const shut = collapsed();
+  const groups = [...state.sections.map(sec => ({ sec, key: sec.id })), { sec: null, key: 0 }];
+  for (const { sec, key } of groups) {
+    const topics = state.topics.filter(t => (t.section_id || 0) === key && (!q || t.title.toLowerCase().includes(q)));
+    if (!sec && !topics.length) continue;
+    if (q && !topics.length) continue;
+    const g = document.createElement('div');
+    g.className = 'sec' + (shut.has(key) && !q ? ' shut' : '');
+    const head = document.createElement('div');
+    head.className = 'sec-head';
+    head.innerHTML = (sec ? sectionChip(sec) : '<span class="chip ghost">' + iconSvg('book') + '</span>') +
+      `<span class="sec-name">${escapeHtml(sec ? sec.name : 'Bez sekcji')}</span><span class="sec-count">${topics.length || ''}</span>`;
+    head.onclick = () => {
+      const s2 = collapsed();
+      s2.has(key) ? s2.delete(key) : s2.add(key);
+      localStorage.setItem('collapsed', JSON.stringify([...s2]));
+      g.classList.toggle('shut');
     };
-    li.append(open, del);
-    ul.append(li);
+    const tools = document.createElement('span');
+    tools.className = 'sec-tools';
+    const add = document.createElement('button');
+    add.className = 'mini-btn'; add.title = 'Nowa lekcja w tej sekcji';
+    add.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
+    add.onclick = e => { e.stopPropagation(); showStart(key || null); };
+    tools.append(add);
+    if (sec) {
+      const edit = document.createElement('button');
+      edit.className = 'mini-btn'; edit.title = 'Zmień nazwę, ikonę lub kolor';
+      edit.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/></svg>';
+      edit.onclick = e => { e.stopPropagation(); openSectionModal(sec); };
+      tools.append(edit);
+    }
+    head.append(tools);
+    const ul = document.createElement('ul');
+    ul.className = 'lessons';
+    for (const t of topics) ul.append(topicRow(t));
+    if (!topics.length) {
+      const li = document.createElement('li');
+      li.className = 'empty';
+      li.textContent = 'Brak lekcji. Kliknij +, aby dodać.';
+      ul.append(li);
+    }
+    g.append(head, ul);
+    box.append(g);
   }
+  if (!box.children.length) box.innerHTML = `<div class="side-empty">${q ? 'Nic nie pasuje.' : 'Utwórz sekcję, np. „Trading”, i dodawaj w niej lekcje.'}</div>`;
+}
+
+function topicRow(t) {
+  const li = document.createElement('li');
+  if (t.id === state.current) li.classList.add('active');
+  const open = document.createElement('button');
+  open.className = 'topic-open';
+  const name = document.createElement('span');
+  name.className = 'name';
+  name.textContent = t.title;
+  open.append(name);
+  if (t.status === 'working' || t.status === 'error') {
+    const st = document.createElement('span');
+    st.className = 'st ' + t.status;
+    open.append(st);
+  }
+  open.onclick = () => openTopic(t.id);
+  const more = document.createElement('button');
+  more.className = 'topic-more';
+  more.title = 'Przenieś lub usuń';
+  more.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/></svg>';
+  more.onclick = e => { e.stopPropagation(); topicMenu(t, more); };
+  li.append(open, more);
+  return li;
+}
+
+function topicMenu(t, anchor) {
+  const items = [{ label: 'Przenieś do sekcji', head: true }];
+  for (const sec of state.sections)
+    items.push({ sec, label: sec.name, current: t.section_id === sec.id, run: () => moveTopic(t, sec.id) });
+  items.push({ label: 'Bez sekcji', icon: 'book', current: !t.section_id, run: () => moveTopic(t, null) });
+  items.push({ sep: true });
+  items.push({ label: 'Usuń lekcję', danger: true, run: async () => {
+    if (!confirm(`Usunąć „${t.title}”?`)) return;
+    await call('topic_delete', t.id);
+    if (state.current === t.id) showStart();
+    loadTopics();
+  } });
+  showMenu(anchor, items);
+}
+
+async function moveTopic(t, sectionId) {
+  await call('topic_move', t.id, sectionId);
+  if (sectionId) { const s2 = collapsed(); s2.delete(sectionId); localStorage.setItem('collapsed', JSON.stringify([...s2])); }
+  loadTopics();
+}
+
+// a small popup list under a button
+function showMenu(anchor, items) {
+  const m = $('menu');
+  m.innerHTML = '';
+  for (const it of items) {
+    if (it.sep) { m.append(Object.assign(document.createElement('div'), { className: 'menu-sep' })); continue; }
+    if (it.head) { m.append(Object.assign(document.createElement('div'), { className: 'menu-head', textContent: it.label })); continue; }
+    const b = document.createElement('button');
+    b.className = 'menu-item' + (it.danger ? ' danger' : '') + (it.current ? ' current' : '');
+    b.innerHTML = (it.sec ? sectionChip(it.sec, 'sm') : it.icon ? `<span class="chip sm ghost">${iconSvg(it.icon)}</span>` : '') +
+      `<span>${escapeHtml(it.label)}</span>` + (it.current ? '<svg class="ic tick" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>' : '');
+    b.onclick = () => { hideMenu(); it.run(); };
+    m.append(b);
+  }
+  m.hidden = false;
+  const r = anchor.getBoundingClientRect();
+  const w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left)) + 'px';
+  m.style.top = (r.bottom + 6 + h > window.innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+}
+function hideMenu() { $('menu').hidden = true; }
+document.addEventListener('mousedown', e => { if (!e.target.closest('#menu')) hideMenu(); });
+
+// ---------- section editor ----------
+const sectionDraft = { id: null, icon: 'book', color: 'gray' };
+
+function openSectionModal(sec, after) {
+  Object.assign(sectionDraft, { id: sec?.id || null, icon: sec?.icon || 'book', color: sec?.color || 'blue', after });
+  $('section-modal-title').textContent = sec ? 'Edytuj sekcję' : 'Nowa sekcja';
+  $('section-name').value = sec?.name || '';
+  $('section-delete').hidden = !sec;
+  $('section-del-note').hidden = !sec;
+  const grid = $('icon-grid');
+  grid.innerHTML = '';
+  for (const name of Object.keys(ICONS)) {
+    const b = document.createElement('button');
+    b.className = 'icon-pick'; b.dataset.icon = name;
+    b.innerHTML = iconSvg(name);
+    b.onclick = () => { sectionDraft.icon = name; syncSectionModal(); };
+    grid.append(b);
+  }
+  const row = $('color-row');
+  row.innerHTML = '';
+  for (const [name, hex] of Object.entries(COLORS)) {
+    const b = document.createElement('button');
+    b.className = 'swatch'; b.dataset.color = name; b.style.setProperty('--c', hex); b.title = name;
+    b.onclick = () => { sectionDraft.color = name; syncSectionModal(); };
+    row.append(b);
+  }
+  syncSectionModal();
+  $('section-modal').hidden = false;
+  setTimeout(() => $('section-name').focus(), 30);
+}
+
+function syncSectionModal() {
+  $('section-preview').innerHTML = sectionChip(sectionDraft, 'lg');
+  document.querySelectorAll('.icon-pick').forEach(b => {
+    b.classList.toggle('on', b.dataset.icon === sectionDraft.icon);
+    b.style.setProperty('--c', COLORS[sectionDraft.color]);
+  });
+  document.querySelectorAll('.swatch').forEach(b => b.classList.toggle('on', b.dataset.color === sectionDraft.color));
+}
+
+async function saveSection() {
+  const r = await call('section_save', $('section-name').value, sectionDraft.icon, sectionDraft.color, sectionDraft.id);
+  if (r.error) return alert(r.error);
+  $('section-modal').hidden = true;
+  await loadTopics();
+  if (sectionDraft.after) sectionDraft.after(r);
+}
+
+// the section a new lesson goes to (start screen)
+function renderSectionPick() {
+  const sec = sectionOf(state.pickSection);
+  if (!sec) state.pickSection = null;
+  $('section-pick').innerHTML = (sec ? sectionChip(sec, 'sm') : `<span class="chip sm ghost">${iconSvg('book')}</span>`) +
+    `<span>${escapeHtml(sec ? sec.name : 'Bez sekcji')}</span><svg class="ic caret" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg>`;
+}
+
+function pickSectionMenu() {
+  const items = state.sections.map(sec => ({ sec, label: sec.name, current: state.pickSection === sec.id,
+    run: () => { state.pickSection = sec.id; renderSectionPick(); } }));
+  items.push({ label: 'Bez sekcji', icon: 'book', current: !state.pickSection, run: () => { state.pickSection = null; renderSectionPick(); } });
+  items.push({ sep: true });
+  items.push({ label: 'Nowa sekcja…', icon: 'star', run: () => openSectionModal(null, r => { state.pickSection = r.id; renderSectionPick(); }) });
+  showMenu($('section-pick'), items);
+}
+
+function updateTopChip() {
+  const t = state.topics.find(x => x.id === state.current);
+  const sec = t && sectionOf(t.section_id);
+  const visible = sec && !$('sheet-wrap').hidden;
+  $('top-chip').innerHTML = visible ? sectionChip(sec, 'sm') + `<span>${escapeHtml(sec.name)}</span><span class="slash">/</span>` : '';
 }
 
 // ---------- screens ----------
-function showStart() {
+function showStart(sectionId) {
   closeDrawer();
+  if (sectionId !== undefined) state.pickSection = sectionId;
+  renderSectionPick();
   state.current = null;
   setRail('learn');
   Quiz.showSection('start');
@@ -58,7 +228,8 @@ function showStart() {
   $('quiz-top').hidden = true;
   localStorage.removeItem('lastTopic');
   $('top-title').textContent = 'LearningApp';
-  document.querySelectorAll('#topic-list li').forEach(li => li.classList.remove('active'));
+  $('top-chip').innerHTML = '';
+  document.querySelectorAll('.lessons li').forEach(li => li.classList.remove('active'));
   $('topic-input').focus();
 }
 
@@ -94,6 +265,7 @@ async function openTopic(id) {
   const t = await call('topic_get', id);
   if (t.error) return /Nie ma takiego/.test(t.error) ? showStart() : showError(t.error);
   $('top-title').textContent = t.title;
+  updateTopChip();
   $('regen').hidden = false;
   if (!t.sheet) return;
   if (t.sheet.status === 'error') showError(t.sheet.error || 'Nie udało się utworzyć arkusza.');
@@ -105,7 +277,7 @@ async function createTopic() {
   const q = $('topic-input').value.trim();
   if (!q) return;
   $('topic-go').disabled = true;
-  const t = await call('topic_create', q, $('lang-select').value, $('depth-select').value);
+  const t = await call('topic_create', q, $('lang-select').value, $('depth-select').value, state.pickSection);
   $('topic-go').disabled = false;
   if (t.error) return alert(t.error);
   $('topic-input').value = '';
@@ -397,6 +569,8 @@ function setRail(view) {
 function closeDrawer() { document.body.classList.remove('drawer'); }
 
 window.ecBack = () => {             // called by the Android app's back button; true = handled here
+  if (!$('menu').hidden) { hideMenu(); return true; }
+  if (!$('section-modal').hidden) { $('section-modal').hidden = true; return true; }
   if (!$('phone-modal').hidden) { $('phone-modal').hidden = true; return true; }
   if (document.body.classList.contains('drawer')) { closeDrawer(); return true; }
   if (!$('quiz').hidden) { Quiz.close(); return true; }
@@ -450,6 +624,7 @@ function init() {
   document.addEventListener('keydown', e => {
     if (e.ctrlKey && e.key.toLowerCase() === 'q' && !$('sheet-wrap').hidden) { e.preventDefault(); startQuiz(); }
     if (e.ctrlKey && e.key.toLowerCase() === 'n') { e.preventDefault(); showStart(); }
+    if (e.key === 'Escape') hideMenu();
   });
   if (window.innerWidth < 760) $('topic-input').placeholder = 'np. fotosynteza, kredyt hipoteczny';
   $('topic-input').addEventListener('input', autosize);
@@ -457,7 +632,20 @@ function init() {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); createTopic(); }
   });
   $('topic-go').onclick = createTopic;
-  $('new-topic').onclick = showStart;
+  $('new-topic').onclick = () => showStart();
+  $('new-section').onclick = () => openSectionModal(null);
+  $('topic-search').addEventListener('input', renderSidebar);
+  $('section-pick').onclick = pickSectionMenu;
+  $('section-close').onclick = () => { $('section-modal').hidden = true; };
+  $('section-modal').onclick = e => { if (e.target === $('section-modal')) $('section-modal').hidden = true; };
+  $('section-save').onclick = saveSection;
+  $('section-name').addEventListener('keydown', e => { if (e.key === 'Enter') saveSection(); if (e.key === 'Escape') $('section-modal').hidden = true; });
+  $('section-delete').onclick = async () => {
+    if (!confirm('Usunąć sekcję? Lekcje z niej zostaną, w „Bez sekcji”.')) return;
+    await call('section_delete', sectionDraft.id);
+    $('section-modal').hidden = true;
+    loadTopics();
+  };
   $('regen').onclick = async () => {
     const id = state.current;
     if (!id) return;

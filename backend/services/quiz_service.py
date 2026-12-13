@@ -506,7 +506,7 @@ def stats() -> list[dict]:
                                    .order_by(Attempt.id).all()):
                 last_by_item[item_id] = score
             due = sum(1 for v in last_by_item.values() if v < 1)
-            out.append({"id": t.id, "title": t.title, "ready": bool(sheet), "items": n_items,
+            out.append({"id": t.id, "title": t.title, "section_id": t.section_id, "ready": bool(sheet), "items": n_items,
                         "answers": s.query(func.count(Attempt.id)).filter(Attempt.topic_id == t.id).scalar(),
                         "due": due, "accuracy": round(100 * sum(a.score for a in recent) / len(recent)) if recent else None,
                         "last": recent[0].created_at.astimezone(timezone.utc).isoformat() if recent else None})

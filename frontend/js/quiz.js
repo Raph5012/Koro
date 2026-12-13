@@ -393,7 +393,7 @@ const Quiz = (() => {
   // ---------- tests overview ----------
   async function overview() {
     showSection('tests');
-    $('top-title').textContent = 'Testy';
+    $('top-title').textContent = 'Testy'; $('top-chip').innerHTML = '';
     $('regen').hidden = true; $('quiz-top').hidden = true;
     const box = $('tests-list');
     box.innerHTML = '<div class="muted">Wczytuję</div>';
@@ -402,7 +402,14 @@ const Quiz = (() => {
     if (rows.error) return box.append(el('div', 'error', rows.error));
     const ready = rows.filter(r => r.ready);
     if (!ready.length) return box.append(el('div', 'muted', 'Najpierw utwórz arkusz w zakładce Nauka.'));
-    for (const r of ready) {
+    const groups = [...state.sections.map(sec => ({ sec, key: sec.id })), { sec: null, key: 0 }];
+    for (const { sec, key } of groups) {
+     const inGroup = ready.filter(r => (r.section_id || 0) === key);
+     if (!inGroup.length) continue;
+     const head = el('div', 'test-group');
+     head.innerHTML = (sec ? sectionChip(sec, 'sm') : `<span class="chip sm ghost">${iconSvg('book')}</span>`) + `<span>${escapeHtml(sec ? sec.name : 'Bez sekcji')}</span>`;
+     box.append(head);
+     for (const r of inGroup) {
       const row = el('div', 'test-row');
       const info = el('div', 'test-info');
       info.append(el('div', 'test-title', r.title));
@@ -415,6 +422,7 @@ const Quiz = (() => {
       go.onclick = async () => { setRail('learn'); const t = await call('topic_get', r.id); state.current = r.id; loadTopics(); open(r.id, t.sheet?.sources); $('top-title').textContent = r.title; };
       row.append(info, score, go);
       box.append(row);
+     }
     }
   }
 

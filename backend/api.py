@@ -8,7 +8,7 @@ from functools import wraps
 import eel
 
 from backend.providers import ollama
-from backend.services import quiz_service, sheet_service
+from backend.services import quiz_service, section_service, sheet_service
 
 log = logging.getLogger(__name__)
 
@@ -57,8 +57,8 @@ def register() -> None:
 
     @eel.expose
     @_safe
-    def topic_create(query, lang="pl", depth="normal"):
-        topic = sheet_service.create_topic(query, lang, depth)
+    def topic_create(query, lang="pl", depth="normal", section_id=None):
+        topic = sheet_service.create_topic(query, lang, depth, section_id)
         threading.Thread(target=sheet_service.generate, args=(topic["id"], _emitter(topic["id"])),
                          daemon=True, name=f"sheet-{topic['id']}").start()
         return topic
@@ -167,4 +167,27 @@ def register() -> None:
         import os
         log.info("Shut down from the app")
         threading.Timer(0.5, lambda: os._exit(0)).start()
+        return {"ok": True}
+
+    # ---------- sections ----------
+    @eel.expose
+    @_safe
+    def sections_list():
+        return section_service.list_sections()
+
+    @eel.expose
+    @_safe
+    def section_save(name, icon="book", color="gray", section_id=None):
+        return section_service.save_section(name, icon, color, int(section_id) if section_id else None)
+
+    @eel.expose
+    @_safe
+    def section_delete(section_id):
+        section_service.delete_section(int(section_id))
+        return {"ok": True}
+
+    @eel.expose
+    @_safe
+    def topic_move(topic_id, section_id=None):
+        section_service.move_topic(int(topic_id), int(section_id) if section_id else None)
         return {"ok": True}

@@ -14,9 +14,22 @@ def now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+class Section(Base):
+    """A subject area chosen by the learner (e.g. Trading, Biologia) that groups topics (lessons)."""
+    __tablename__ = "sections"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    icon: Mapped[str] = mapped_column(String(30), default="book")
+    color: Mapped[str] = mapped_column(String(20), default="gray")
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class Topic(Base):
     __tablename__ = "topics"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    section_id: Mapped[int | None] = mapped_column(ForeignKey("sections.id", ondelete="SET NULL"), index=True,
+                                                   nullable=True)
     title: Mapped[str] = mapped_column(String(200))
     query: Mapped[str] = mapped_column(String(500))          # what the learner typed
     lang: Mapped[str] = mapped_column(String(5), default="pl")
