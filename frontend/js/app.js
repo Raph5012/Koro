@@ -451,6 +451,7 @@ function init() {
     if (e.ctrlKey && e.key.toLowerCase() === 'q' && !$('sheet-wrap').hidden) { e.preventDefault(); startQuiz(); }
     if (e.ctrlKey && e.key.toLowerCase() === 'n') { e.preventDefault(); showStart(); }
   });
+  if (window.innerWidth < 760) $('topic-input').placeholder = 'np. fotosynteza, kredyt hipoteczny';
   $('topic-input').addEventListener('input', autosize);
   $('topic-input').addEventListener('keydown', e => {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); createTopic(); }

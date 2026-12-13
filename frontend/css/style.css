@@ -1,4 +1,4 @@
-/* LearningApp: layout of English Coach (icon rail, list, main column), colours and reading comfort of ChatGPT:
+﻿/* LearningApp: layout of English Coach (icon rail, list, main column), colours and reading comfort of ChatGPT:
    greys only, one readable column, generous line height. */
 :root {
   --bg: #212121; --rail: #171717; --side: #181818; --card: #2a2a2a; --hover: #2f2f2f; --border: #353535;
@@ -117,9 +117,9 @@ main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
 /* citations and verification marks */
 sup.cite { font-size: .68em; line-height: 0; margin: 0 1px; }
-sup.cite a { display: inline-block; min-width: 1.45em; padding: 1px 4px; border-radius: 6px; background: var(--card); color: var(--muted); text-decoration: none; text-align: center; cursor: pointer; font-weight: 600; }
+sup.cite a { display: inline-block; line-height: 1.25; min-width: 1.45em; padding: 1px 4px; border-radius: 6px; background: var(--card); color: var(--muted); text-decoration: none; text-align: center; cursor: pointer; font-weight: 600; }
 sup.cite a:hover { background: #3a3a3a; color: var(--text); }
-/* verification marks: invisible by default; "Pokaż niepewne" in the bar turns on a soft tint */
+/* verification marks: invisible by default; "PokaÅ¼ niepewne" in the bar turns on a soft tint */
 mark { background: none; color: inherit; cursor: auto; }
 .show-marks mark.unsure { background: rgba(226, 179, 86, .10); border-radius: 4px; box-shadow: 0 0 0 2px rgba(226, 179, 86, .10); }
 .show-marks mark.unsure.badge-only { background: none; box-shadow: none; }
@@ -211,8 +211,8 @@ figure.pic figcaption span { color: var(--faint); }
 .choice.right, .order-item.right, .match-item.right { border-color: #6fbf8c; background: #1f3427; }
 .choice.wrong, .order-item.wrong, .match-item.wrong { border-color: #c4747a; background: #3a2326; }
 .choice.wrong .choice-key { background: #c4747a; color: #101010; }
-.choice.right::after { content: "✓"; margin-left: auto; color: #8fd9a8; font-weight: 700; }
-.choice.wrong::after { content: "✗"; margin-left: auto; color: #f0a3a8; font-weight: 700; }
+.choice.right::after { content: "âœ“"; margin-left: auto; color: #8fd9a8; font-weight: 700; }
+.choice.wrong::after { content: "âœ—"; margin-left: auto; color: #f0a3a8; font-weight: 700; }
 .choice.right .choice-key { background: #5f9f78; color: #101010; }
 
 .quiz-text { width: 100%; resize: vertical; background: #232323; border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; line-height: 1.55; outline: none; }
