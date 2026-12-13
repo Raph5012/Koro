@@ -684,6 +684,21 @@ window.ecBack = () => {             // called by the Android app's back button; 
   return false;
 };
 
+// ---------- back arrow (top left): out of a quiz, the tests, a lesson or a map, back to the start ----------
+function goBack() {
+  if (!$('quiz').hidden) return Quiz.close();
+  if (!$('tests').hidden) { setRail('learn'); return state.current ? openTopic(state.current) : showStart(); }
+  showStart();
+}
+function watchBack() {
+  const views = ['sheet-wrap', 'quiz', 'road', 'tests'].map($);
+  const update = () => { $('back-btn').hidden = views.every(v => v.hidden); };
+  const mo = new MutationObserver(update);
+  views.forEach(v => mo.observe(v, { attributes: true, attributeFilter: ['hidden'] }));
+  $('back-btn').onclick = goBack;
+  update();
+}
+
 // ---------- the phone app: way to connect, and working without the PC ----------
 function phoneShell() {
   if (!window.KoroNative) return;
@@ -813,6 +828,7 @@ function reconnectOnRestart() {
 
 function init() {
   reconnectOnRestart();
+  watchBack();
   document.querySelectorAll('.rail-btn[data-view], .side-nav button').forEach(b => b.onclick = () => {
     setRail(b.dataset.view);
     closeDrawer();
@@ -840,7 +856,10 @@ function init() {
   document.addEventListener('keydown', e => {
     if (e.ctrlKey && e.key.toLowerCase() === 'q' && !$('sheet-wrap').hidden) { e.preventDefault(); startQuiz(); }
     if (e.ctrlKey && e.key.toLowerCase() === 'n') { e.preventDefault(); showStart(); }
-    if (e.key === 'Escape') hideMenu();
+    if (e.key === 'Escape') {
+      if (!$('menu').hidden) hideMenu();
+      else if (!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') && !window.ecBack() && !$('back-btn').hidden) goBack();
+    }
   });
   if (window.innerWidth < 760) $('topic-input').placeholder = 'np. fotosynteza, kredyt hipoteczny';
   $('topic-input').addEventListener('input', autosize);

@@ -55,6 +55,12 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences("la", MODE_PRIVATE);
         store = new Store(this);
+        if (prefs.getString("remote", null) == null) {          // the PC's Tailscale address, known when this app was built
+            try (java.io.InputStream in = getAssets().open("pc.json")) {
+                JSONObject pc = new JSONObject(Net.readAll(in));
+                if (!pc.isNull("remote")) prefs.edit().putString("remote", pc.getString("remote")).apply();
+            } catch (Exception ignored) { }
+        }
 
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#000000"));

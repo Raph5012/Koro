@@ -41,6 +41,12 @@ def build_web() -> None:
     assert tag in index, "index.html no longer loads /eel.js: update build_web()"
     index = index.replace(tag, '<script src="js/offline-data.js"></script>\n  <script src="js/offline.js"></script>')
     (ASSETS / "index.html").write_text(index, encoding="utf-8")
+    # this PC's Tailscale address, so a phone that never met the PC at home still finds it from anywhere
+    from backend.phone_access import tailscale_ip
+    from config import get_settings
+    ts = tailscale_ip()
+    (ASSETS.parent / "pc.json").write_text(json.dumps(
+        {"remote": f"http://{ts}:{get_settings().app_port}" if ts else None}), encoding="utf-8")
 
 
 def main() -> None:
