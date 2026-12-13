@@ -468,7 +468,7 @@ def _generate(topic_id: int, emit) -> None:
                 f"użyć:\n{images_prompt(images)}\n\nNapisz arkusz do nauki tematu: {title}.")
         parts, buf, last = [], [], time.monotonic()
         for token in ollama.stream([{"role": "system", "content": system}, {"role": "user", "content": user}],
-                                   temperature=0.3, max_tokens=6000 if frugal else 4000):   # length follows the topic; only checking is kept light
+                                   temperature=0.3, max_tokens=4000):   # same length as the local model; only the checking is lighter in the cloud
             parts.append(token)
             buf.append(token)
             if time.monotonic() - last > 0.08:
