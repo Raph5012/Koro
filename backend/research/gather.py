@@ -58,6 +58,12 @@ BAD_IMAGE = re.compile(r"(?i)logo|icon|flag|symbol|commons-|wiki|padlock|questio
                        r"metro|stub|portal|crystal_clear|nuvola|red_pencil|folder|signature|podpis|herb_|coat_of_arms")
 
 
+# schemes, charts and maps look like grey boxes in a lesson: Koro draws those itself (flow blocks, Mermaid)
+NOT_PHOTO = re.compile(r"(?i)diagram|schemat|scheme|schema|chart|graph|wykres|cycle|cykl|equation|r[oó]wnanie|"
+                       r"formula|wz[oó]r|structure|struktur|mechanism|mechanizm|pathway|process|proces|map[a_ ]|"
+                       r"location|lokalizacja|plot|infographic|timeline|table|tabela|overview|svg|model|krok|step")
+
+
 def _plain(html_text: str) -> str:
     return " ".join(re.sub(r"<[^>]+>", " ", html_text or "").split())
 
@@ -73,11 +79,13 @@ def wiki_images(lang: str, title: str, terms: set[str], limit: int = 5) -> list[
         info = (page.get("imageinfo") or [{}])[0]
         url = info.get("thumburl") or info.get("url") or ""
         if (BAD_IMAGE.search(name) or not url or (info.get("width") or 0) < 250 or (info.get("height") or 0) < 150
-                or not re.search(r"(?i)\.(jpe?g|png|svg|webp|gif)$", name)):
+                or not re.search(r"(?i)\.(jpe?g|webp)$", name)):     # photographs only
             continue
         meta = info.get("extmetadata", {})
         desc = _plain(meta.get("ImageDescription", {}).get("value", ""))[:200]
         label = re.sub(r"(?i)^(file|plik):|\.\w+$", "", name).replace("_", " ")
+        if NOT_PHOTO.search(label + " " + desc[:80]):
+            continue
         score = len(terms & web.keywords(label + " " + desc))
         out.append({"url": url.split("?")[0], "page": info.get("descriptionurl", ""), "label": label,
                     "desc": desc or label, "license": _plain(meta.get("LicenseShortName", {}).get("value", "")),

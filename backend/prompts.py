@@ -75,8 +75,11 @@ FORMA (żeby łatwo się uczyć):
      Rozpoznaje konkretne patogeny i ma pamięć [1].
      - Limfocyty B i T [1]
      ```
-  C) Obrazy: wstaw 1-3 obrazy z listy OBRAZY tam, gdzie pomagają zrozumieć (schemat, mapa, zdjęcie):
-     osobna linia "![Krótki podpis zgodny z opisem obrazu](img:N)". Tylko numery z listy; bez listy nie wstawiaj.
+  C) Zdjęcia: lista OBRAZY to zdjęcia prawdziwych rzeczy (roślina, zwierzę, narząd, budynek, osoba, przedmiot).
+     Wstaw 0-2 zdjęcia, tylko gdy pokazują dokładnie to, o czym mówi sekcja (np. lekcja o roślinach: zdjęcie
+     kwiatu), osobna linia "![Krótki podpis zgodny z opisem zdjęcia](img:N)". Tylko numery z listy; gdy żadne
+     nie pasuje albo listy nie ma, nie wstawiaj. Procesów, schematów i zależności nie pokazuj obrazem:
+     narysuj je sam blokiem ```flow, ```cards, tabelą albo Mermaid.
   D) Tabela Markdown do zestawień (daty, cechy, liczby).
   E) Diagram Mermaid w bloku ```mermaid tylko do rozgałęzionych struktur (mindmap, drzewo, oś czasu
      "timeline"). Etykiety krótkie, w cudzysłowie: A["Tekst"]; bez przypisów i nawiasów kwadratowych

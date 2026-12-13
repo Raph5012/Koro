@@ -101,9 +101,12 @@ const Render = (() => {
   // while the sheet is being written the model writes img:N; the finished sheet has real URLs
   function imageUrl(ref, images) {
     const m = String(ref).match(/^img:?\s*(\d+)$/i) || String(ref).match(/^(\d+)$/);
-    if (m) return (images || []).find(im => im.n === +m[1])?.url || '';
-    return /^https:\/\//.test(ref) ? ref : '';
+    const url = m ? (images || []).find(im => im.n === +m[1])?.url || '' : /^https:\/\//.test(ref) ? ref : '';
+    return isPhoto(url) ? url : '';
   }
+
+  // only photographs of real things; downloaded schemes and charts (SVG/PNG) are left out, Koro draws its own
+  function isPhoto(url) { return /\.(jpe?g|webp)$/i.test(String(url).split('?')[0]); }
 
   function toHtml(md, images) {
     const math = [], blocks = [];
@@ -117,6 +120,7 @@ const Render = (() => {
       const url = imageUrl(ref.replace(/\s/g, ''), images);
       return url ? `![${alt}](${url})` : '';
     });
+    text = text.replace(/!\[([^\]]*)\]\((https:\/\/[^)\s]+)\)/g, (all, alt, url) => isPhoto(url) ? all : '');
     text = citations(text);
     let html = marked.parse(text);
     html = html.replace(/<p>@@BLOCK(\d+)@@<\/p>|@@BLOCK(\d+)@@/g, (_, a, b) => blocks[+(a ?? b)] || '');

@@ -356,10 +356,12 @@ The Android shell gives it KoroNative: files, encrypted keys and HTTP without br
     const out = [];
     for (const p of d.query?.pages || []) {
       const info = (p.imageinfo || [{}])[0], name = p.title || '', url = info.thumburl || info.url || '';
-      if (bad.test(name) || !url || (info.width || 0) < 250 || (info.height || 0) < 150 || !/\.(jpe?g|png|svg|webp|gif)$/i.test(name)) continue;
+      if (bad.test(name) || !url || (info.width || 0) < 250 || (info.height || 0) < 150 || !/\.(jpe?g|webp)$/i.test(name)) continue;
       const desc = (info.extmetadata?.ImageDescription?.value || '').replace(/<[^>]+>/g, ' ').split(/\s+/).join(' ').slice(0, 200);
       const label = name.replace(/^(file|plik):|\.\w+$/gi, '').replace(/_/g, ' ');
-      out.push({ url: url.split('?')[0], page: info.descriptionurl || '', label, desc: desc || label, score: inter(terms, keywords(label + ' ' + desc)) });
+      if (/diagram|schemat|scheme|schema|chart|graph|wykres|cycle|cykl|equation|równanie|formula|wzór|structure|struktur|mechanism|mechanizm|pathway|process|proces|map[a_ ]|location|lokalizacja|plot|infographic|timeline|table|tabela|overview|model|krok|step/i.test(label + ' ' + desc.slice(0, 80))) continue;
+      const score = inter(terms, keywords(label + ' ' + desc));
+      out.push({ url: url.split('?')[0], page: info.descriptionurl || '', label, desc: desc || label, score });
     }
     return out.sort((a, b) => b.score - a.score).slice(0, 5);
   }

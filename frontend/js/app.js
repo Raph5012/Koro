@@ -838,6 +838,14 @@ function init() {
   $('menu-btn').onclick = () => document.body.classList.toggle('drawer');
   $('scrim').onclick = closeDrawer;
   $('phone-btn').onclick = showPhone;
+  // settings: inline source numbers are hidden unless switched on
+  const cites = () => document.body.classList.toggle('hide-cites', localStorage.getItem('showCites') !== '1');
+  cites();
+  const openSettings = () => { $('set-cites').checked = localStorage.getItem('showCites') === '1'; closeDrawer?.(); $('settings-modal').hidden = false; };
+  $('settings-btn').onclick = openSettings; $('settings-nav').onclick = openSettings;
+  $('set-cites').onchange = e => { localStorage.setItem('showCites', e.target.checked ? '1' : '0'); cites(); };
+  $('settings-close').onclick = () => { $('settings-modal').hidden = true; };
+  $('settings-modal').onclick = e => { if (e.target.id === 'settings-modal') $('settings-modal').hidden = true; };
   $('ai-btn').onclick = showAi;
   $('ai-nav').onclick = showAi;
   phoneShell();
