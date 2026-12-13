@@ -51,9 +51,9 @@ public class MainActivity extends Activity {
 
         // The WebView sits in a frame padded by the system bars and keyboard (a WebView ignores its own padding).
         root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#171717"));
+        root.setBackgroundColor(Color.parseColor("#000000"));
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#212121"));
+        web.setBackgroundColor(Color.parseColor("#000000"));
         root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
         applyInsets();
@@ -133,10 +133,10 @@ public class MainActivity extends Activity {
                 + "<button class=ghost onclick='ECSetup.useAddress(document.getElementById(\"a\").value)'>Połącz</button>";
         }
         String html = "<!DOCTYPE html><html><head><meta name=viewport content='width=device-width,initial-scale=1'><style>"
-            + "body{margin:0;min-height:100vh;display:grid;place-items:center;background:#212121;color:#ececee;font-family:system-ui,sans-serif;text-align:center}"
+            + "body{margin:0;min-height:100vh;display:grid;place-items:center;background:#000000;color:#ececee;font-family:system-ui,sans-serif;text-align:center}"
             + "div.box{width:min(340px,86vw);display:flex;flex-direction:column;gap:14px}"
             + "h1{font-size:1.35rem;margin:0}p{margin:0;color:#9a9a9a;line-height:1.45}.small{font-size:.9rem;margin-top:10px}"
-            + "button{font:inherit;font-weight:650;padding:12px;border:0;border-radius:14px;background:#ececec;color:#171717}"
+            + "button{font:inherit;font-weight:650;padding:12px;border:0;border-radius:14px;background:#ececec;color:#000000}"
             + "button.ghost{background:#2a2a2a;color:#ececee;border:1px solid #353535}"
             + "input{font:inherit;font-size:1.1rem;padding:12px;border-radius:14px;border:1px solid #353535;background:#2a2a2a;color:#ececee;text-align:center}"
             + ".spin{width:34px;height:34px;margin:0 auto;border:3px solid #353535;border-top-color:#ececec;border-radius:50%;animation:s .8s linear infinite}"

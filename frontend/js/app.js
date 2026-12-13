@@ -6,6 +6,12 @@ const state = { topics: [], sections: [], pickSection: null, current: null, live
 const EXAMPLES = ['Fotosynteza', 'Wojna trzydziestoletnia', 'Jak działa kredyt hipoteczny', 'Układ odpornościowy',
   'Sztuczna inteligencja: jak działają modele językowe', 'Rewolucja francuska'];
 
+// entrance animation, one child after another
+function stagger(box) {
+  box.classList.add('stagger');
+  [...box.children].forEach((c, i) => c.style.setProperty('--i', Math.min(i, 14)));
+}
+
 const call = async (fn, ...args) => {
   try { return await eel[fn](...args)(); } catch (e) { return { error: String(e) }; }
 };
@@ -27,6 +33,7 @@ async function loadTopics() {
 function renderSidebar() {
   const box = $('section-list');
   box.innerHTML = '';
+  box.classList.remove('stagger');
   const q = $('topic-search').value.trim().toLowerCase();
   const shut = collapsed();
   const groups = [...state.sections.map(sec => ({ sec, key: sec.id })), { sec: null, key: 0 }];
@@ -86,6 +93,7 @@ function renderSidebar() {
     g.append(head, ul);
     box.append(g);
   }
+  if (!state.sideShown) { state.sideShown = true; stagger(box); }
   if (!box.children.length) box.innerHTML = `<div class="side-empty">${q ? 'Nic nie pasuje.' : 'Utwórz sekcję, np. „Trading”, i dodawaj w niej lekcje.'}</div>`;
 }
 
@@ -227,6 +235,7 @@ async function refreshSuggestions(sectionId) {
   };
   if (!state.pickSection) {
     for (const ex of EXAMPLES) chip(ex, '', () => fillTopic(ex));
+    stagger(box);
     return;
   }
   const sid = state.pickSection;
@@ -240,6 +249,7 @@ async function refreshSuggestions(sectionId) {
     label.textContent = res.from_map ? 'Następne z Twojej mapy nauki' : 'Propozycje tematów';
     box.append(label);
     for (const it of res.items) chip(it.title, it.summary, () => fillTopic(it.title, it.node_id));
+    stagger(box);
   } else if (res.busy) {
     box.innerHTML = '<span class="ex-label"><span class="spinner"></span> Szukam propozycji tematów</span>';
   }
@@ -353,7 +363,7 @@ function sheet_event(topicId, kind, data) {
   if (kind === 'start') { live.md = ''; live.sources = null; live.started ||= Date.now(); }
   if (kind === 'status') {
     live.step = data.step; live.status = data.text;
-    if (visible) showProgress(data.step, data.text);
+    if (visible) { showProgress(data.step, data.text); if (!live.md) renderLive(); }
   }
   if (kind === 'title') {
     live.title = data.title;
@@ -388,8 +398,14 @@ function renderLive() {
   const sc = $('scroll');
   const atBottom = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 120;
   const el = $('sheet');
+  if (!live.md.trim()) {               // nothing written yet: a shimmering outline of the sheet
+    if (!el.querySelector('.skeleton')) el.innerHTML = '<div class="skeleton"><i class="h"></i><i></i><i></i><i></i><i></i><i></i><i class="h2"></i><i></i><i></i><i></i></div>';
+    return;
+  }
+  const before = el.children.length;
   const t0 = performance.now();
   el.innerHTML = Render.toHtml(live.md, live.images);
+  if (el.children.length > before && el.lastElementChild) el.lastElementChild.classList.add('fresh');
   Render.decorate(el, { drawDiagrams: false });
   state.renderCost = performance.now() - t0;
   el.classList.toggle('streaming-caret', live.step === 3);
@@ -437,8 +453,10 @@ async function showSheet(sheet) {
   $('quiz-top').hidden = !ready;
   $('quiz-cta').hidden = !ready;
   const el = $('sheet');
-  el.classList.remove('streaming-caret');
+  el.classList.remove('streaming-caret', 'appear');
   el.innerHTML = Render.toHtml(sheet.markdown, sheet.stats?.images);
+  [...el.children].slice(0, 12).forEach((c, i) => c.style.setProperty('--i', i));
+  void el.offsetWidth; el.classList.add('appear');
   Render.decorate(el, { drawDiagrams: true });
   if (sheet.sources?.length) showSources(sheet.sources);
   if (sheet.status === 'ready') showVerification(sheet);

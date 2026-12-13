@@ -12,6 +12,7 @@ const Road = (() => {
   async function open(sectionId, tab) {
     closeDrawer();
     if (r.section !== sectionId) { r.openNode = null; r.editGoals = false; r.status = ''; }
+    r.animated = false;
     r.section = sectionId;
     if (tab) r.tab = tab;
     state.current = null;
@@ -51,6 +52,7 @@ const Road = (() => {
     const d = r.data;
     const box = body();
     box.innerHTML = '';
+    box.classList.remove('stagger');
     if (d.busy || r.status) {
       const c = h('div', 'quiz-card muted');
       c.append(h('span', 'spinner'), h('span', '', (r.status || 'Układam mapę nauki') + ' (ok. 30-60 s)'));
@@ -89,6 +91,7 @@ const Road = (() => {
       st.append(head, path(b.nodes, d.next_id));
       box.append(st);
     });
+    if (!r.animated) { r.animated = true; stagger(box); }
     box.append(bar);
   }
 
@@ -217,6 +220,7 @@ const Road = (() => {
   // ---------- lessons of the section ----------
   async function renderLessons() {
     const box = body();
+    box.classList.remove('stagger');
     box.innerHTML = '<div class="muted">Wczytuję</div>';
     const rows = await call('quiz_stats');
     box.innerHTML = '';
@@ -248,6 +252,7 @@ const Road = (() => {
       }
       box.append(row);
     }
+    stagger(box);
     const foot = h('div', 'quiz-actions'); foot.style.marginTop = '18px'; foot.append(add);
     box.append(foot);
   }

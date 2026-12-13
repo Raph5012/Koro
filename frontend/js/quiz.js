@@ -11,6 +11,8 @@ const Quiz = (() => {
 
   function showSection(name) {
     for (const id of ['start', 'sheet-wrap', 'quiz', 'tests', 'road']) $(id).hidden = id !== name;
+    const shown = $(name);
+    shown.classList.remove('enter'); void shown.offsetWidth; shown.classList.add('enter');
     $('scroll').scrollTop = 0;
   }
 
@@ -402,6 +404,7 @@ const Quiz = (() => {
     if (rows.error) return box.append(el('div', 'error', rows.error));
     const ready = rows.filter(r => r.ready);
     if (!ready.length) return box.append(el('div', 'muted', 'Najpierw utwórz arkusz w zakładce Nauka.'));
+    box.classList.add('stagger');
     const groups = [...state.sections.map(sec => ({ sec, key: sec.id })), { sec: null, key: 0 }];
     for (const { sec, key } of groups) {
      const inGroup = ready.filter(r => (r.section_id || 0) === key);
@@ -424,6 +427,7 @@ const Quiz = (() => {
       box.append(row);
      }
     }
+    stagger(box);
   }
 
   function ago(iso) {
