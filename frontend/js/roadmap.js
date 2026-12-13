@@ -250,11 +250,14 @@ const Road = (() => {
       b.onclick = () => learn(n, b);
       row.append(b);
     } else {
-      const o = h('button', n.ready ? 'ghost-btn bordered sm' : 'primary-btn sm', 'Otwórz lekcję');
+      // reading is always offered, also after the lesson was read and the quiz unlocked
+      const o = h('button', 'primary-btn sm', n.ready ? 'Czytaj' : 'Otwórz lekcję');
+      o.title = 'Przeczytaj lekcję (możesz wracać do niej ile chcesz)';
       o.onclick = () => openTopic(n.topic_id);
       row.append(o);
       if (n.ready) {
         const q = h('button', 'primary-btn sm', 'Sprawdź się');
+        q.title = 'Quiz z tej lekcji';
         q.onclick = () => quiz(n.topic_id);
         row.append(q);
       }
@@ -356,7 +359,7 @@ const Road = (() => {
         ? `${x.answers} odpowiedzi${x.due ? ` · ${x.due} do powtórki` : ''}${t?.mastered ? ' · opanowane' : ''}` : 'Jeszcze nie ćwiczone'));
       const score = h('div', 'test-score', x.accuracy == null ? '–' : `${x.accuracy}%`);
       if (x.accuracy != null) score.classList.add(x.accuracy >= 80 ? 'good' : x.accuracy >= 50 ? 'part' : 'bad');
-      const o = h('button', 'ghost-btn', 'Otwórz');
+      const o = h('button', 'ghost-btn bordered', 'Czytaj');
       o.onclick = () => openTopic(x.id);
       row.append(info, score, o);
       if (x.ready) {

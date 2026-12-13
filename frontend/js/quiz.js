@@ -426,7 +426,9 @@ const Quiz = (() => {
       score.title = 'Wynik z ostatnich 30 odpowiedzi';
       const go = el('button', 'ghost-btn bordered', 'Sprawdź się');
       go.onclick = async () => { setRail('learn'); const t = await call('topic_get', r.id); state.current = r.id; loadTopics(); open(r.id, t.sheet?.sources); $('top-title').textContent = r.title; };
-      row.append(info, score, go);
+      const read = el('button', 'ghost-btn bordered', 'Czytaj');
+      read.onclick = () => { setRail('learn'); openTopic(r.id); };
+      row.append(info, score, read, go);
       box.append(row);
      }
     }
