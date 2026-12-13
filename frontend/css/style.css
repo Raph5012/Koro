@@ -915,3 +915,12 @@ body.offline .set-model { display: none; }
   .topbar #quiz-top { background: none !important; color: #fff; padding: 8px; }
   .topbar #quiz-top svg { stroke: #fff; width: 21px; height: 21px; }
 }
+/* phone drawer tabs: always fit the width, icon above a short label, no sideways scrolling */
+@media (max-width: 760px) {
+  .side-nav { display: grid !important; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; padding: 2px 0 8px; overflow: hidden; }
+  .side-nav button { flex-direction: column; gap: 4px; min-width: 0; padding: 8px 2px !important; font-size: .74rem !important; font-weight: 550; line-height: 1.1; border-radius: 12px; }
+  .side-nav button svg { width: 21px; height: 21px; flex-shrink: 0; }
+  .side-nav button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sidebar { overflow-x: hidden; }
+  html, body { overflow-x: hidden; }
+}

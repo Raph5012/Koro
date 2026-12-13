@@ -708,7 +708,7 @@ function phoneShell() {
   const nav = document.querySelector('.side-nav');
   const b = document.createElement('button');
   b.id = 'conn-nav';
-  b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8 15.5a5.5 5.5 0 0 1 8 0"/><circle cx="12" cy="19" r="1"/></svg>Połączenie';
+  b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8 15.5a5.5 5.5 0 0 1 8 0"/><circle cx="12" cy="19" r="1"/></svg>Połącz';
   b.onclick = () => KoroNative.modes();
   nav.append(b);
   if (!window.KORO_OFFLINE) return;
