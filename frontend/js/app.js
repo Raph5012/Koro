@@ -650,7 +650,7 @@ async function loadModels() {
   for (const m of info.models.length ? info.models : [info.current]) {
     const o = document.createElement('option');
     o.value = m;
-    o.textContent = m.replace(/^hf\.co\/[^/]+\//, '').replace(/-GGUF.*$/i, '');
+    o.textContent = (info.labels && info.labels[m]) || m.replace(/^hf\.co\/[^/]+\//, '').replace(/-GGUF.*$/i, '');
     o.selected = m === info.current;
     sel.append(o);
   }
@@ -675,6 +675,7 @@ function closeDrawer() { document.body.classList.remove('drawer'); }
 window.ecBack = () => {             // called by the Android app's back button; true = handled here
   if (!$('menu').hidden) { hideMenu(); return true; }
   if (!$('section-modal').hidden) { $('section-modal').hidden = true; return true; }
+  if (!$('ai-modal').hidden) { $('ai-modal').hidden = true; return true; }
   if (!$('phone-modal').hidden) { $('phone-modal').hidden = true; return true; }
   if (document.body.classList.contains('drawer')) { closeDrawer(); return true; }
   if (!$('quiz').hidden) { Quiz.close(); return true; }
@@ -682,6 +683,68 @@ window.ecBack = () => {             // called by the Android app's back button; 
   if ((!$('sheet-wrap').hidden || !$('road').hidden) && window.innerWidth < 760) { document.body.classList.add('drawer'); return true; }
   return false;
 };
+
+// ---------- AI models: the local one, or a cloud one through the learner's own API key ----------
+async function showAi() {
+  closeDrawer();
+  $('ai-modal').hidden = false;
+  renderAi(await call('cloud_status'));
+}
+
+function renderAi(info) {
+  const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const list = $('ai-list');
+  list.innerHTML = '';
+  if (info.error) { list.append(h('div', 'error', info.error)); return; }
+  info.providers.forEach((p, i) => {
+    const b = BRANDS[p.id];
+    const used = info.current.startsWith(p.id + ':');
+    const card = h('div', 'ai-card' + (p.connected ? ' on' : '') + (used ? ' used' : ''));
+    card.style.setProperty('--brand', b.color);
+    card.style.setProperty('--i', i);
+    const head = h('div', 'ai-head');
+    const logo = h('span', 'ai-logo'); logo.innerHTML = brandSvg(p.id, 28);
+    const t = h('div', 'ai-titles');
+    t.append(h('div', 'ai-name', b.name), h('div', 'muted', p.connected ? `Podłączony · klucz …${p.hint}` : b.note));
+    head.append(logo, t);
+    if (used) head.append(h('span', 'ai-badge', 'W użyciu'));
+    card.append(head);
+    const row = h('div', 'ai-row');
+    if (!p.connected) {
+      const inp = h('input', 'ai-key'); inp.type = 'password'; inp.placeholder = 'Wklej klucz API'; inp.autocomplete = 'off';
+      const go = h('button', 'primary-btn sm', 'Podłącz');
+      const err = h('div', 'ai-err');
+      go.onclick = async () => {
+        if (!inp.value.trim()) return inp.focus();
+        go.disabled = true; go.innerHTML = '<span class="spinner"></span> Sprawdzam'; err.textContent = '';
+        const r = await call('cloud_connect', p.id, inp.value);
+        inp.value = '';
+        if (r.error) { go.disabled = false; go.textContent = 'Podłącz'; err.textContent = r.error; card.classList.add('shake'); setTimeout(() => card.classList.remove('shake'), 500); return; }
+        loadModels(); refreshStatus(); renderAi(await call('cloud_status'));
+      };
+      inp.onkeydown = e => { if (e.key === 'Enter') go.click(); };
+      row.append(inp, go);
+      card.append(row, err);
+    } else {
+      const sel = h('select', 'ai-model');
+      p.models.forEach(m => { const o = h('option', '', m); o.value = m; o.selected = m === p.model; sel.append(o); });
+      sel.onchange = async () => { await call('cloud_choose', p.id, sel.value); loadModels(); renderAi(await call('cloud_status')); };
+      const use = h('button', used ? 'ghost-btn bordered sm' : 'primary-btn sm', used ? 'Używasz' : 'Używaj');
+      use.disabled = used;
+      use.onclick = async () => { await call('model_set', `${p.id}:${sel.value}`); loadModels(); refreshStatus(); renderAi(await call('cloud_status')); };
+      const off = h('button', 'link-btn danger', 'Odłącz');
+      off.onclick = async () => { await call('cloud_disconnect', p.id); loadModels(); refreshStatus(); renderAi(await call('cloud_status')); };
+      row.append(sel, use, off);
+      card.append(row);
+    }
+    list.append(card);
+  });
+  if (/:/.test(info.current) && info.providers.some(p => info.current.startsWith(p.id + ':'))) {
+    const back = h('button', 'link-btn', 'Wróć do modelu lokalnego na tym komputerze');
+    back.onclick = async () => { await call('model_set', ''); loadModels(); refreshStatus(); renderAi(await call('cloud_status')); };
+    list.append(back);
+  }
+}
 
 async function showPhone() {
   $('phone-modal').hidden = false;
@@ -715,6 +778,10 @@ function init() {
   $('menu-btn').onclick = () => document.body.classList.toggle('drawer');
   $('scrim').onclick = closeDrawer;
   $('phone-btn').onclick = showPhone;
+  $('ai-btn').onclick = showAi;
+  $('ai-nav').onclick = showAi;
+  $('ai-close').onclick = () => { $('ai-modal').hidden = true; };
+  $('ai-modal').onclick = e => { if (e.target === $('ai-modal')) $('ai-modal').hidden = true; };
   $('phone-close').onclick = () => { $('phone-modal').hidden = true; };
   $('phone-modal').onclick = e => { if (e.target === $('phone-modal')) $('phone-modal').hidden = true; };
   $('phone-newpin').onclick = async () => {

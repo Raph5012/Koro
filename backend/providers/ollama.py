@@ -16,6 +16,7 @@ from typing import Iterator
 import requests
 
 from config import PREFERRED_MODELS, get_settings, log_dir
+from backend.providers import cloud
 
 log = logging.getLogger(__name__)
 _start_lock = threading.Lock()
@@ -23,8 +24,7 @@ _model_lock = threading.Lock()
 _chosen: str | None = None
 
 
-class AIError(RuntimeError):
-    pass
+from backend.providers.errors import AIError  # noqa: E402  (re-exported: callers use ollama.AIError)
 
 
 def num_ctx_for(model: str) -> int:
@@ -36,8 +36,15 @@ def num_ctx_for(model: str) -> int:
     return 8192
 
 
+def frugal(model: str | None = None) -> bool:
+    """True when the model is a paid cloud model: then every step spends as few tokens as it can."""
+    return cloud.is_cloud(model or current_model())
+
+
 def source_budget(model: str) -> int:
     """Characters of source text that fit next to the instructions and the answer."""
+    if cloud.is_cloud(model):
+        return 9000            # about 2.5k tokens of sources: enough for a good sheet, cheap to send
     return {16384: 26000, 12288: 18000}.get(num_ctx_for(model), 11000)
 
 
@@ -101,19 +108,34 @@ def current_model() -> str:
     with _model_lock:
         if _chosen:
             return _chosen
+        saved = cloud.active()                      # the learner's last pick, kept across restarts
+        if saved and (not cloud.is_cloud(saved) or saved in cloud.cloud_models()):
+            _chosen = saved
+            return _chosen
         wanted = get_settings().ollama_model
         have = installed_models()
         for name in ([wanted] if wanted else []) + list(PREFERRED_MODELS):
             if name in have:
                 _chosen = name
                 break
+        if not _chosen and not have and cloud.cloud_models():
+            _chosen = cloud.cloud_models()[0]       # no local model here: use a connected cloud one
         return _chosen or wanted or PREFERRED_MODELS[-1]
+
+
+def reset_model() -> None:
+    """Forget the pick (its cloud key was removed): the next call chooses again."""
+    global _chosen
+    with _model_lock:
+        _chosen = None
+    cloud.set_active("")
 
 
 def set_model(name: str) -> None:
     global _chosen
     with _model_lock:
         _chosen = name
+    cloud.set_active(name)
 
 
 def _payload(model: str, messages: list[dict], *, temperature: float, stream: bool,
@@ -166,6 +188,9 @@ def _log_speed(model: str, data: dict) -> None:
 def stream(messages: list[dict], *, temperature: float = 0.3, max_tokens: int | None = None,
            model: str | None = None) -> Iterator[str]:
     model = model or current_model()
+    if cloud.is_cloud(model):
+        yield from cloud.stream(model, messages, temperature=temperature, max_tokens=max_tokens)
+        return
     resp = _post(_payload(model, messages, temperature=temperature, stream=True, max_tokens=max_tokens), True)
     try:
         for line in resp.iter_lines():
@@ -192,6 +217,8 @@ def complete(messages: list[dict], *, temperature: float = 0.2, max_tokens: int 
 def complete_json(messages: list[dict], schema: dict, *, temperature: float = 0.1, max_tokens: int | None = 2000,
                   model: str | None = None) -> dict:
     model = model or current_model()
+    if cloud.is_cloud(model):
+        return cloud.complete_json(model, messages, schema, temperature=temperature, max_tokens=max_tokens)
     for attempt in range(2):
         resp = _post(_payload(model, messages, temperature=temperature, stream=False, schema=schema,
                               max_tokens=max_tokens), False)
@@ -207,6 +234,8 @@ def complete_json(messages: list[dict], schema: dict, *, temperature: float = 0.
 
 def warm_up() -> None:
     model = current_model()
+    if cloud.is_cloud(model):
+        return
     try:
         requests.post(f"{get_settings().ollama_host}/api/generate", timeout=120,
                       json={"model": model, "keep_alive": "30m", "options": {"num_ctx": num_ctx_for(model)}})

@@ -8,7 +8,7 @@ from functools import wraps
 import eel
 
 from backend.db.session import session_scope
-from backend.providers import ollama
+from backend.providers import cloud, ollama
 from backend.services import quiz_service, roadmap_service, section_service, sheet_service
 
 log = logging.getLogger(__name__)
@@ -105,13 +105,47 @@ def register() -> None:
     @eel.expose
     @_safe
     def models_info():
-        return {"models": ollama.usable_models(), "current": ollama.current_model()}
+        cur = ollama.current_model()
+        models = ollama.usable_models() + cloud.cloud_models()
+        if cur not in models:
+            models.append(cur)
+        return {"models": models, "current": cur, "labels": {m: cloud.label(m) for m in models if cloud.is_cloud(m)}}
 
     @eel.expose
     @_safe
     def model_set(name):
         ollama.set_model(name)
         return {"current": name}
+
+    # ---------- cloud models through the learner's own API keys ----------
+    @eel.expose
+    @_safe
+    def cloud_status():
+        return {"providers": cloud.status(), "current": ollama.current_model()}
+
+    @eel.expose
+    @_safe
+    def cloud_connect(provider, key):
+        info = cloud.connect(provider, key)
+        if not ollama.usable_models() or not ollama.installed_models():
+            ollama.set_model(f"{provider}:{info['model']}")       # no local model here: start using it right away
+        return {"provider": info, "current": ollama.current_model()}
+
+    @eel.expose
+    @_safe
+    def cloud_disconnect(provider):
+        cloud.disconnect(provider)
+        if ollama.current_model().startswith(provider + ":"):
+            ollama.reset_model()
+        return {"current": ollama.current_model()}
+
+    @eel.expose
+    @_safe
+    def cloud_choose(provider, model):
+        cloud.choose(provider, model)
+        if ollama.current_model().startswith(provider + ":"):
+            ollama.set_model(f"{provider}:{model}")
+        return {"current": ollama.current_model()}
 
     @eel.expose
     @_safe
@@ -124,7 +158,7 @@ def register() -> None:
                 c.execute(text("select 1"))
         except Exception:
             db_ok = False
-        return {"ai": bool(ollama.installed_models()), "db": db_ok, "model": ollama.current_model(),
+        return {"ai": bool(ollama.installed_models()) or cloud.is_cloud(ollama.current_model()), "db": db_ok, "model": ollama.current_model(),
                 "typical_seconds": sheet_service.typical_seconds() if db_ok else None}
 
     # ---------- quizzes ----------

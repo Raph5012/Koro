@@ -249,11 +249,12 @@ def parse_verdicts(text: str) -> dict[int, dict]:
     return out
 
 
-def _check(batch: list[dict], by_n: dict, **evidence_kw) -> dict[int, dict]:
+def _check(batch: list[dict], by_n: dict, frugal: bool = False, **evidence_kw) -> dict[int, dict]:
     """One request checks several claims; a compact line format (not JSON) keeps the answer short and fast."""
     blocks = [f"### Twierdzenie {c['id']}\n{c['text']}\nFragmenty źródeł:\n{evidence_for(c, by_n, **evidence_kw)}"
               for c in batch]
-    gentle.breathe()                       # a short idle moment for the screen between requests
+    if not frugal:
+        gentle.breathe()                   # a short idle moment for the screen between requests (local model only)
     try:
         text = ollama.complete([{"role": "system", "content": prompts.VERIFY_SYSTEM},
                                 {"role": "user", "content": "\n\n".join(blocks)}],
@@ -277,16 +278,19 @@ def quote_found(quote: str, sources: list[dict]) -> bool:
 VERDICT_WORDS = {"supported", "partial", "unsupported", "contradicted", ""}
 
 
-def verify_claims(claims: list[dict], sources: list[dict], on_progress=lambda done, total: None) -> list[dict]:
+def verify_claims(claims: list[dict], sources: list[dict], on_progress=lambda done, total: None,
+                  frugal: bool = False) -> list[dict]:
     """Two passes. Pass 1: every claim against short passages of its cited sources. Pass 2: claims that did
     not pass get a second look with much more of their sources (and of the other sources), so a claim is not
-    flagged only because the matching sentence was missed."""
+    flagged only because the matching sentence was missed.
+    frugal (a paid cloud model): one pass only, in bigger batches, so the instructions are sent fewer times."""
     by_n = {s["n"]: s for s in sources}
     results: dict[int, dict] = {}
-    for start in range(0, len(claims), VERIFY_BATCH):
-        results.update(_check(claims[start:start + VERIFY_BATCH], by_n))
-        on_progress(min(start + VERIFY_BATCH, len(claims)), len(claims), 1)
-    doubtful = [c for c in claims if results.get(c["id"], {}).get("verdict") != "supported"]
+    size = 16 if frugal else VERIFY_BATCH
+    for start in range(0, len(claims), size):
+        results.update(_check(claims[start:start + size], by_n, frugal, **({"windows": 3, "limit": 700} if frugal else {})))
+        on_progress(min(start + size, len(claims)), len(claims), 1)
+    doubtful = [] if frugal else [c for c in claims if results.get(c["id"], {}).get("verdict") != "supported"]
     for start in range(0, len(doubtful), 3):
         second = _check(doubtful[start:start + 3], by_n, windows=8, limit=2600, others=2)
         for cid, r in second.items():
@@ -429,6 +433,7 @@ def _generate(topic_id: int, emit) -> None:
             return
         query, lang, depth = t.query, t.lang, t.depth
         model = ollama.current_model()
+        frugal = ollama.frugal(model)          # a paid cloud model: fewer sources, shorter answer, one check
         sheet = Sheet(topic_id=topic_id, status="working", model=model)
         s.add(sheet)
         s.flush()
@@ -446,7 +451,8 @@ def _generate(topic_id: int, emit) -> None:
 
         emit("status", {"text": "Szukam źródeł", "step": 2})
         sources, images = gather_mod.gather(plan, query, ollama.source_budget(model),
-                                    on_status=lambda text: emit("status", {"text": text, "step": 2}))
+                                    on_status=lambda text: emit("status", {"text": text, "step": 2}),
+                                    max_pages=4 if frugal else 8)
         if not sources:
             raise ollama.AIError("Nie znalazłem żadnych źródeł (brak internetu?). Bez źródeł nie piszę arkusza, "
                                  "żeby nie uczyć Cię niesprawdzonych rzeczy.")
@@ -462,7 +468,7 @@ def _generate(topic_id: int, emit) -> None:
                 f"użyć:\n{images_prompt(images)}\n\nNapisz arkusz do nauki tematu: {title}.")
         parts, buf, last = [], [], time.monotonic()
         for token in ollama.stream([{"role": "system", "content": system}, {"role": "user", "content": user}],
-                                   temperature=0.3, max_tokens=4000):
+                                   temperature=0.3, max_tokens=3000 if frugal else 4000):
             parts.append(token)
             buf.append(token)
             if time.monotonic() - last > 0.08:
@@ -477,7 +483,7 @@ def _generate(topic_id: int, emit) -> None:
         emit("status", {"text": f"Arkusz gotowy do czytania. Sprawdzam {len(claims)} twierdzeń ze źródłami", "step": 4})
         checked = verify_claims(claims, sources, on_progress=lambda d, n, rnd: emit("status", {"text": (
             f"Możesz już czytać. Sprawdzam twierdzenia ze źródłami ({d}/{n})" if rnd == 1 else
-            f"Drugie sprawdzenie wątpliwych twierdzeń ({d}/{n})"), "step": 4}))
+            f"Drugie sprawdzenie wątpliwych twierdzeń ({d}/{n})"), "step": 4}), frugal=frugal)
         final = apply_verification(markdown, checked)
         final, diagram_flags = check_diagrams(final, sources)
         final = resolve_images(final, images)

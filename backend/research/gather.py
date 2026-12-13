@@ -124,7 +124,9 @@ def _pick_chunks(chunks: list[tuple[str, str]], terms: set[str], budget: int) ->
 
 
 # ---------- gathering ----------
-def gather(plan: dict, query: str, budget: int, on_status=lambda text: None) -> tuple[list[dict], list[dict]]:
+def gather(plan: dict, query: str, budget: int, on_status=lambda text: None,
+           max_pages: int = 8) -> tuple[list[dict], list[dict]]:
+    """max_pages is lower for a paid cloud model: fewer pages, so fewer tokens of sources to send."""
     terms = web.keywords(" ".join([query, plan.get("title", ""), plan.get("title_en", ""),
                                    " ".join(plan.get("sections", []))]))
     freshness = "year" if plan.get("time_sensitive") else "any"
@@ -159,7 +161,7 @@ def gather(plan: dict, query: str, budget: int, on_status=lambda text: None) -> 
         seen = {r["url"] for r in results}
         results += [r for r in more if r["url"] not in seen and "wikipedia.org" not in r["url"]
                     and authority(r["url"]) >= 4]
-    ranked = web.rank(results, terms, "general", freshness)[:8]
+    ranked = web.rank(results, terms, "general", freshness)[:max_pages]
     on_status(f"Czytam {len(ranked)} stron i {len(wiki)} artykułów")
     web.fetch_pages(ranked, freshness, timeout=12)
 
