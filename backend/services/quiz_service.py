@@ -280,42 +280,53 @@ def _facts(sheet: Sheet, limit: int = 60) -> list[dict]:
     return [f for f in facts if len(f["text"]) > 20][:limit]
 
 
-def _supported(option: str, facts_text: str) -> bool:
-    words = stems(option)
-    if not words:
-        return bool(re.search(re.escape(norm(option)), norm(facts_text)))
-    return len(words & stems(facts_text)) >= 0.5 * len(words)
+def _support(option: str, question: str, facts: list[dict]) -> float:
+    """How well the verified facts back this option as THE answer: the option's words must be in a fact, and
+    that fact should be about what the question asks (shares its words)."""
+    words, asked = stems(option), stems(question)
+    best = 0.0
+    for f in facts:
+        fs = stems(f["text"])
+        cover = len(words & fs) / len(words) if words else float(norm(option) in norm(f["text"]))
+        best = max(best, cover * (1 + len(asked & fs)))
+    return best
 
 
-def validate_model_question(q: dict, facts: dict[int, dict]) -> dict | None:
-    """Keeps a model question only if it rests on verified facts; options are shuffled here."""
-    used = [facts[n] for n in q.get("facts", []) if n in facts]
+def validate_model_question(q: dict, facts: dict[int, dict]) -> tuple[dict | None, str]:
+    """Keeps a model question only if the verified facts back it. Returns (question, reason it was dropped)."""
+    used = [facts[n] for n in q.get("facts", []) if isinstance(n, int) and n in facts]
     question = " ".join((q.get("question") or "").split())
     if not used or len(question) < 10:
-        return None
-    facts_text = " ".join(f["text"] for f in used)
+        return None, "no facts"
     cites = sorted({c for f in used for c in f["cites"]})
     base = {"prompt": question, "explanation": " ".join((q.get("explanation") or "").split()),
             "cites": cites, "facts": [f["text"] for f in used]}
     if q.get("type") == "choice":
-        options = [" ".join(str(o).split()) for o in q.get("options") or []]
-        correct = q.get("correct")
-        if (len(options) != 4 or not isinstance(correct, int) or not 0 <= correct < 4
-                or len({norm(o) for o in options}) < 4 or any(not o for o in options)
-                or re.search(r"(?i)wszystkie (powyższe|odpowiedzi)|żadn[aey] z powyższych", " ".join(options))):
-            return None
-        if not _supported(options[correct], facts_text):
-            return None                          # the "right" answer is not what the verified facts say
+        answer = " ".join(str(q.get("answer") or "").split()).rstrip(".")
+        wrong = [" ".join(str(o).split()).rstrip(".") for o in q.get("wrong") or [] if str(o).strip()][:3]
+        options = [answer] + wrong
+        if not answer or len(wrong) < 3 or len({norm(o) for o in options}) < 4:
+            return None, "options"
+        if re.search(r"(?i)wszystkie (powyższe|odpowiedzi)|żadn[aey] z powyższych|all of the above", " ".join(options)):
+            return None, "all/none of the above"
+        if stems(answer) and stems(answer) <= stems(question):
+            return None, "question gives the answer away"
+        right = _support(answer, question, used)
+        if right < 0.5:
+            return None, "answer not in the facts"
+        # a wrong option the facts back just as well: the key is ambiguous or simply wrong
+        if any(_support(w, question, list(facts.values())) >= right for w in wrong):
+            return None, "a distractor is backed as well"
         order = list(range(4))
         random.shuffle(order)
-        return {**base, "kind": "choice", "options": [options[i] for i in order], "answer": order.index(correct)}
+        return {**base, "kind": "choice", "options": [options[i] for i in order], "answer": order.index(0)}, ""
     if q.get("type") == "open":
         points = [p.strip() for p in q.get("key_points") or [] if p.strip()][:4]
         answer = " ".join((q.get("model_answer") or "").split())
         if len(points) < 2 or len(answer) < 15:
-            return None
-        return {**base, "kind": "open", "model_answer": answer, "key_points": points}
-    return None
+            return None, "open: too thin"
+        return {**base, "kind": "open", "model_answer": answer, "key_points": points}, ""
+    return None, "type"
 
 
 def generate_model_questions(topic_id: int, emit=lambda kind, data: None) -> None:
@@ -335,23 +346,31 @@ def generate_model_questions(topic_id: int, emit=lambda kind, data: None) -> Non
             emit("error", {"text": "Za mało sprawdzonych faktów, żeby ułożyć pytania."})
             return
         emit("status", {"text": "Układam pytania ze sprawdzonych faktów"})
-        n_choice, n_open = (8, 4) if len(facts) >= 20 else (5, 2)
+        n_choice, n_open = (7, 3) if len(facts) >= 20 else (5, 2)
         system = prompts.QUIZ_SYSTEM.format(lang_name=prompts.LANG_NAME.get(lang, "polsku"),
                                             n_choice=n_choice, n_open=n_open)
         listing = "\n".join(f"{f['n']}. {f['text']}" for f in facts)
         with gentle.gentle():
             data = ollama.complete_json([{"role": "system", "content": system},
                                          {"role": "user", "content": f"FAKTY:\n{listing}"}],
-                                        prompts.QUIZ_SCHEMA, temperature=0.4, max_tokens=4000)
+                                        prompts.QUIZ_SCHEMA, temperature=0.3, max_tokens=3500)
         by_n = {f["n"]: f for f in facts}
-        kept = [v for v in (validate_model_question(q, by_n) for q in data.get("questions", [])
-                            if isinstance(q, dict)) if v]
+        raw = [{**q, "type": kind, "facts": q.get("fact_numbers", []), "answer": q.get("correct_answer"),
+                "wrong": q.get("wrong_answers")}
+               for kind in ("choice", "open") for q in data.get(kind, []) if isinstance(q, dict)]
+        kept = []
+        for q in raw:
+            v, why = validate_model_question(q, by_n)
+            if v:
+                kept.append(v)
+            else:
+                log.info("Quiz question dropped (%s): %s | %s | %s", why, (q.get("question") or "")[:120],
+                         q.get("answer"), q.get("facts"))
         with session_scope() as s:
             s.query(QuizItem).filter(QuizItem.sheet_id == sheet_id, QuizItem.source == "model").delete()
             for q in kept:
                 s.add(QuizItem(topic_id=topic_id, sheet_id=sheet_id, kind=q["kind"], source="model", data=q))
-        log.info("Quiz for topic %s: %d of %d model questions kept", topic_id, len(kept),
-                 len(data.get("questions", [])))
+        log.info("Quiz for topic %s: %d of %d model questions kept", topic_id, len(kept), len(raw))
         emit("done", {"added": len(kept)})
     except Exception as exc:                # noqa: BLE001
         log.exception("Quiz generation failed")
@@ -417,14 +436,14 @@ def session(topic_id: int, n: int = 10) -> dict:
 
 
 def grade_open(data: dict, answer: str) -> dict:
-    if len(answer.strip()) < 3:
+    if len(answer.strip()) < 3 or re.fullmatch(r"(?i)\s*(nie wiem|nwm|\?+|-+|brak)\s*[.!]*\s*", answer):
         return {"score": 0, "hit": [], "missed": data["key_points"], "feedback": "Brak odpowiedzi."}
     user = (f"Pytanie: {data['prompt']}\nOdpowiedź wzorcowa: {data['model_answer']}\n"
             f"Kluczowe punkty: {'; '.join(data['key_points'])}\nSprawdzone fakty: {' '.join(data.get('facts', []))}\n\n"
             f"Odpowiedź ucznia: {answer.strip()[:1500]}")
-    with gentle.gentle():
-        r = ollama.complete_json([{"role": "system", "content": prompts.GRADE_SYSTEM},
-                                  {"role": "user", "content": user}], prompts.GRADE_SCHEMA, max_tokens=500)
+    # no gentle mode here: a short request the learner is waiting for
+    r = ollama.complete_json([{"role": "system", "content": prompts.GRADE_SYSTEM},
+                              {"role": "user", "content": user}], prompts.GRADE_SCHEMA, max_tokens=400)
     r["score"] = max(0, min(100, int(r.get("score") or 0)))
     return r
 

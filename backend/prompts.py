@@ -112,39 +112,51 @@ Odpowiedz samym kodem diagramu, bez ``` i bez komentarzy."""
 # ---------- quizzes ----------
 QUIZ_SYSTEM = """Jesteś nauczycielem, który układa pytania sprawdzające do arkusza. Dostajesz ponumerowane FAKTY,
 które zostały sprawdzone ze źródłami. Ułóż pytania WYŁĄCZNIE na podstawie tych faktów, po {lang_name}.
-- {n_choice} pytań "choice": pytanie jednokrotnego wyboru z 4 odpowiedziami. Jedna poprawna (wynika z faktów),
-  trzy błędne, ale wiarygodne (podobna długość i styl, typowe pomyłki, pomylone daty lub pojęcia z tego samego
-  tematu). Unikaj "wszystkie powyższe", "żadne z powyższych" i podchwytliwych zaprzeczeń.
-- {n_open} pytań "open": pytanie otwarte wymagające zrozumienia (dlaczego, jak, porównaj, wyjaśnij), odpowiedź
-  wzorcowa w 1-3 zdaniach oraz 2-4 kluczowe punkty, które dobra odpowiedź musi zawierać.
-- Pytaj o rzeczy ważne do zapamiętania (pojęcia, przyczyny, skutki, kolejność, liczby), nie o drobiazgi.
-- facts: numery faktów, na których opiera się pytanie. explanation: 1-2 zdania, dlaczego tak jest.
-- Każde pytanie o coś innego. Dla "choice" pole correct to indeks poprawnej odpowiedzi (0-3); dla "open"
-  options to pusta lista, a correct = 0."""
+- choice: {n_choice} pytań jednokrotnego wyboru. question: pytanie; correct_answer: poprawna odpowiedź, krótko
+  (kilka słów, przepisane z faktu); wrong_answers: trzy błędne, ale wiarygodne odpowiedzi (podobna długość
+  i styl, pojęcia z tego samego tematu, które według faktów NIE pasują do pytania).
+  Pytanie nie może zdradzać odpowiedzi. Bez "wszystkie powyższe", "żadne z powyższych" i zaprzeczeń.
+- open: {n_open} pytań otwartych wymagających zrozumienia (dlaczego, jak, porównaj, wyjaśnij): question,
+  model_answer (1-3 zdania) i key_points (2-4 krótkie punkty, które dobra odpowiedź musi zawierać; nie
+  powtarzaj w nich pojęć, które już są w pytaniu).
+- explanation: jedno krótkie zdanie, dlaczego tak jest. fact_numbers: numery faktów, z których to wynika.
+- Pytaj o rzeczy ważne do zapamiętania (pojęcia, przyczyny, skutki, liczby), nie o drobiazgi. Każde pytanie
+  o coś innego."""
 
 QUIZ_SCHEMA = {
     "type": "object",
-    "properties": {"questions": {"type": "array", "items": {
-        "type": "object",
-        "properties": {
-            "type": {"type": "string", "enum": ["choice", "open"]},
-            "question": {"type": "string"},
-            "options": {"type": "array", "items": {"type": "string"}},
-            "correct": {"type": "integer"},
-            "model_answer": {"type": "string"},
-            "key_points": {"type": "array", "items": {"type": "string"}},
-            "explanation": {"type": "string"},
-            "facts": {"type": "array", "items": {"type": "integer"}},
-        },
-        "required": ["type", "question", "options", "correct", "model_answer", "key_points", "explanation", "facts"]}}},
-    "required": ["questions"],
+    "properties": {
+        "choice": {"type": "array", "items": {
+            "type": "object",
+            "properties": {
+                "question": {"type": "string"},
+                "correct_answer": {"type": "string"},
+                "wrong_answers": {"type": "array", "items": {"type": "string"}},
+                "explanation": {"type": "string"},
+                "fact_numbers": {"type": "array", "items": {"type": "integer"}},
+            },
+            "required": ["question", "correct_answer", "wrong_answers", "explanation", "fact_numbers"]}},
+        "open": {"type": "array", "items": {
+            "type": "object",
+            "properties": {
+                "question": {"type": "string"},
+                "model_answer": {"type": "string"},
+                "key_points": {"type": "array", "items": {"type": "string"}},
+                "explanation": {"type": "string"},
+                "fact_numbers": {"type": "array", "items": {"type": "integer"}},
+            },
+            "required": ["question", "model_answer", "key_points", "explanation", "fact_numbers"]}},
+    },
+    "required": ["choice", "open"],
 }
 
 GRADE_SYSTEM = """Oceniasz odpowiedź ucznia na pytanie otwarte. Masz pytanie, wzorcową odpowiedź, kluczowe punkty
 i sprawdzone fakty. Oceniaj sens, nie styl ani ortografię; inne sformułowanie tego samego jest poprawne.
 Błędny fakt w odpowiedzi obniża ocenę. Odpowiedź pusta albo nie na temat = 0.
 score: 0-100. hit: kluczowe punkty, które uczeń zawarł; missed: których zabrakło lub są błędne.
-feedback: 1-2 życzliwe zdania po polsku, co poprawić (zwracaj się do ucznia na "ty")."""
+Punkt kluczowy, który tylko powtarza słowa z pytania, uznaj za trafiony.
+feedback: 1-2 życzliwe zdania po polsku, co poprawić. Zwracaj się na "ty", ale bez form zależnych od płci
+(nie "wyjaśniłeś/wyjaśniłaś"; pisz np. "Brakuje wyjaśnienia…", "Dopisz…", "Dobrze wskazujesz…")."""
 
 GRADE_SCHEMA = {
     "type": "object",

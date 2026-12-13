@@ -76,18 +76,24 @@ def test_close_enough():
 
 def test_validate_model_question():
     facts = {1: {"n": 1, "text": "Cykl Calvina zachodzi w stromie chloroplastu", "cites": [2]},
-             2: {"n": 2, "text": "Faza jasna zachodzi w błonach tylakoidów", "cites": [1]}}
-    good = {"type": "choice", "question": "Gdzie zachodzi cykl Calvina?", "facts": [1], "correct": 2,
-            "options": ["W jądrze", "W mitochondrium", "W stromie chloroplastu", "W cytoplazmie"], "explanation": "x"}
-    v = qs.validate_model_question(good, facts)
+             2: {"n": 2, "text": "Faza jasna zachodzi w błonach tylakoidów", "cites": [1]},
+             3: {"n": 3, "text": "Fotosynteza to proces anaboliczny, czyli budujący", "cites": [1]}}
+    good = {"type": "choice", "question": "Gdzie zachodzi cykl Calvina?", "facts": [1], "answer": "W stromie chloroplastu",
+            "wrong": ["W jądrze komórkowym", "W mitochondrium", "W cytoplazmie"], "explanation": "x"}
+    v, _ = qs.validate_model_question(good, facts)
     assert v and v["options"][v["answer"]] == "W stromie chloroplastu" and v["cites"] == [2]
-    wrong_key = {**good, "correct": 0}
-    assert qs.validate_model_question(wrong_key, facts) is None          # "right" answer not in the facts
-    assert qs.validate_model_question({**good, "facts": [9]}, facts) is None
-    assert qs.validate_model_question({**good, "options": good["options"][:3]}, facts) is None
+    # the key says stroma, but the facts put the light phase in the thylakoids
+    swapped = {**good, "question": "Gdzie zachodzi faza jasna?", "facts": [2], "answer": "W stromie chloroplastu",
+               "wrong": ["W błonach tylakoidów", "W jądrze", "W cytoplazmie"]}
+    assert qs.validate_model_question(swapped, facts)[0] is None
+    giveaway = {**good, "question": "Fotosynteza jest procesem anabolicznym, co oznacza, że jest:", "facts": [3],
+                "answer": "Proces anaboliczny", "wrong": ["Proces rozkładu", "Kataboliczny", "Chemiczny"]}
+    assert qs.validate_model_question(giveaway, facts)[0] is None
+    assert qs.validate_model_question({**good, "facts": [9]}, facts)[0] is None
+    assert qs.validate_model_question({**good, "wrong": good["wrong"][:2]}, facts)[0] is None
     op = {"type": "open", "question": "Porównaj fazę jasną i cykl Calvina.", "facts": [1, 2],
           "model_answer": "Faza jasna w tylakoidach, cykl Calvina w stromie.", "key_points": ["tylakoidy", "stroma"]}
-    assert qs.validate_model_question(op, facts)["kind"] == "open"
+    assert qs.validate_model_question(op, facts)[0]["kind"] == "open"
 
 
 def test_plain():
