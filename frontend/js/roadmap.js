@@ -189,15 +189,19 @@ const Road = (() => {
       const layer = cls ? lit : grey;
       let d;
       if (rw.dataset.parent) {
+        // sub-lessons hang off one spine under their parent card, each joined by a rounded elbow
         const p = rel(map.querySelector(`[data-key="${rw.dataset.parent}"] > .tm-node`));
-        const left = rw.classList.contains('left') && !mob;
-        const px = left ? card.r + 12 : card.l - 12, ex = left ? card.r : card.l;
-        d = `M${px} ${p.b} L${px} ${y - 10} Q${px} ${y} ${ex} ${y}`;
+        const sx = card.l - 13;
+        d = `M${sx} ${p.b - 4} L${sx} ${y - 12} Q${sx} ${y} ${sx + 12} ${y} L${card.l + 2} ${y}`;
       } else {
-        // each branch leaves the trunk at its own height, so branches never cross or overlap
+        // a branch grows out of the trunk below the card, then bends smoothly into the card's side
         const ex = mob ? card.l : rw.classList.contains('left') ? card.r : card.l;
-        const dx = ex - tx;
-        d = `M${tx} ${y - 16} C${tx + dx * .45} ${y - 16} ${tx + dx * .55} ${y} ${ex} ${y}`;
+        const dx = ex - tx, rise = Math.min(46, Math.abs(dx) * .7);
+        if (mob) d = `M${tx} ${y - 14} Q${tx} ${y} ${tx + 14} ${y} L${ex} ${y}`;
+        else {
+          d = `M${tx} ${y + rise} C${tx} ${y + rise * .35} ${tx + dx * .3} ${y} ${tx + dx * .62} ${y} L${ex} ${y}`;
+          top.push(`<circle class="joint ${cls}${inCls}" data-key="${rw.dataset.key}" cx="${tx}" cy="${y + rise}" r="3"/>`);
+        }
         layer.push(`<circle class="bud ${cls}${inCls}" data-key="${rw.dataset.key}" cx="${ex}" cy="${y}" r="3.5"/>`);
       }
       layer.unshift(`<path class="branch ${cls}${inCls}" data-key="${rw.dataset.key}" pathLength="1" d="${d}"/>`);

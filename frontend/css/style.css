@@ -867,3 +867,14 @@ body.offline #model-select, body.offline #phone-btn { display: none; }
   .topbar .spacer { display: none; }
   .topbar .icon-btn, .topbar .ghost-btn { flex-shrink: 0; }
 }
+
+/* tree map branches: solid section-coloured lines (no see-through overlap), same width everywhere */
+.tmap-svg .branch { stroke: color-mix(in srgb, var(--leaf) 30%, #1a1a1a); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; stroke-opacity: 1; filter: none; }
+.tmap-svg .branch.ok { stroke: var(--leaf); filter: drop-shadow(0 0 3px color-mix(in srgb, var(--leaf) 60%, transparent)); }
+.tmap-svg .branch.next { stroke: #fff; stroke-width: 2.5; filter: drop-shadow(0 0 4px rgba(255,255,255,.5)); }
+.tmap-svg .bud { fill: color-mix(in srgb, var(--leaf) 30%, #1a1a1a); r: 3.5; }
+.tmap-svg .bud.ok { fill: var(--leaf); } .tmap-svg .bud.next { fill: #fff; }
+.tmap-svg .joint { fill: #000; stroke: color-mix(in srgb, var(--leaf) 30%, #1a1a1a); stroke-width: 2; opacity: 0; transition: opacity .4s .2s; }
+.tmap-svg .joint.in { opacity: 1; } .tmap-svg .joint.ok { stroke: var(--leaf); } .tmap-svg .joint.next { stroke: #fff; }
+.tmap-svg .trunk { stroke-width: 3; }
+.tm-row.left > .tm-row.twig, .tm-row.right > .tm-row.twig, .tmap.mob .tm-row.twig { margin: 10px 0 0 26px; }
