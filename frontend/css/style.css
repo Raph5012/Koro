@@ -855,3 +855,15 @@ body.offline #model-select, body.offline #phone-btn { display: none; }
 .back-btn { display: grid; place-items: center; animation: rise-in .35s var(--ease) both; }
 .back-btn svg { width: 22px; height: 22px; }
 .back-btn[hidden] { display: none; }
+
+/* phones: the same text size as English Coach (15px), at the browser's normal scale */
+@media (max-width: 760px) {
+  html { font-size: 14.4px; }
+  body { font-size: 15px; }
+  .sheet { font-size: 16px; line-height: 1.68; }
+  /* the back arrow takes the section badge's place, so the lesson title keeps room */
+  .topbar:has(#back-btn:not([hidden])) .top-chip { display: none; }
+  .topbar .top-title { flex: 1; min-width: 0; }
+  .topbar .spacer { display: none; }
+  .topbar .icon-btn, .topbar .ghost-btn { flex-shrink: 0; }
+}
