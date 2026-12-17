@@ -10,3 +10,39 @@ android/build/
 android/app/build/
 android/local.properties
 android/app/src/main/assets/
+
+# IDE / OS
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store
+
+# Build outputs
+*.apk
+*.aab
+build/
+
+# Secrets and local config (keys, PINs, phone pairing)
+.env.*
+!.env.example
+*.keystore
+*.jks
+cloud.json
+phone_access.json
+phone_sync_state.json
+pc.json
+*.pem
+*.key
+
+# Local data, models, caches
+*.db
+*.sqlite
+*.sqlite3
+*.log
+*.gguf
+*.safetensors
+*.bin
+browser-profile/
+.cache/
+.mypy_cache/
+.ruff_cache/
